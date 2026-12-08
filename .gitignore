@@ -19,3 +19,7 @@ htmlcov/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Arquivos internos de controle e IA
+AGENTS.md
+PROGRESS.md

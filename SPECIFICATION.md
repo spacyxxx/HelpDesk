@@ -1,0 +1,339 @@
+# Especificação do TechDesk
+
+## 1. Visão do projeto
+
+**Nome:** TechDesk.
+
+**Objetivo:** construir um sistema web profissional e funcional de gerenciamento de chamados de suporte técnico, destinado a empresas e departamentos de TI.
+
+O projeto será utilizado como portfólio, demonstrando conhecimentos de desenvolvimento full stack, APIs REST, bancos relacionais, arquitetura de software, segurança, testes e boas práticas.
+
+O sistema deve ser funcional, não apenas uma demonstração visual.
+
+## 2. Stack tecnológica
+
+- Python.
+- FastAPI.
+- SQLAlchemy.
+- Pydantic.
+- PostgreSQL.
+- Alembic.
+- HTML5.
+- CSS3.
+- JavaScript.
+- Bootstrap.
+- Chart.js.
+- Docker e Docker Compose.
+- Git e GitHub.
+- Pytest e HTTPX.
+- JWT e controle de acesso baseado em papéis (RBAC).
+
+Preserve a arquitetura e a separação de responsabilidades existentes.
+
+Verifique a compatibilidade das dependências com a versão do Python utilizada antes de consolidar novas dependências.
+
+## 3. Perfis e permissões
+
+### Funcionário
+
+- Realizar login.
+- Abrir chamados.
+- Visualizar apenas seus próprios chamados.
+- Acompanhar o status e histórico público.
+- Adicionar comentários públicos.
+- Visualizar a solução registrada.
+- Avaliar o atendimento quando o recurso de avaliação estiver disponível.
+- Não atribuir chamados, alterar prioridades administrativas ou acessar notas internas.
+
+### Técnico
+
+- Visualizar chamados disponíveis e atribuídos a si.
+- Assumir chamados disponíveis.
+- Atualizar o status dos chamados sob sua responsabilidade.
+- Registrar diagnósticos e soluções.
+- Adicionar comentários públicos e notas internas.
+- Resolver chamados.
+- Visualizar informações operacionais necessárias ao atendimento.
+
+### Administrador
+
+- Gerenciar usuários e perfis.
+- Gerenciar categorias.
+- Visualizar todos os chamados.
+- Atribuir e reatribuir chamados.
+- Gerenciar prioridades.
+- Acompanhar técnicos e indicadores.
+- Visualizar relatórios, dashboard e SLA.
+- Acompanhar o histórico de alterações.
+
+Todas as permissões devem ser verificadas no backend, independentemente das restrições da interface.
+
+## 4. Chamados
+
+Cada chamado deverá possuir, no mínimo:
+
+- Identificador interno.
+- Identificador público único, como HD-000001.
+- Título.
+- Descrição.
+- Categoria.
+- Prioridade.
+- Status.
+- Funcionário solicitante.
+- Técnico responsável, quando atribuído.
+- Data de criação.
+- Data da última atualização.
+- Data da primeira resposta, quando aplicável.
+- Data de resolução, quando aplicável.
+- Diagnóstico, quando aplicável.
+- Descrição da solução.
+
+### Prioridades
+
+- LOW.
+- MEDIUM.
+- HIGH.
+- CRITICAL.
+
+### Status
+
+- OPEN.
+- IN_PROGRESS.
+- WAITING_USER.
+- WAITING_THIRD_PARTY.
+- RESOLVED.
+- CLOSED.
+
+### Regras de negócio
+
+- Novos chamados começam como OPEN.
+- Apenas usuários autorizados podem assumir ou atribuir chamados.
+- Impedir que dois técnicos assumam simultaneamente o mesmo chamado.
+- Validar as transições de status permitidas.
+- Não permitir resolução sem descrição da solução.
+- Registrar automaticamente a data de resolução.
+- Preservar o histórico das alterações.
+- Impedir acesso indevido aos chamados de outros funcionários.
+- Definir e documentar as transições, condições de fechamento e eventuais regras de reabertura antes da implementação.
+
+## 5. Categorias
+
+Permitir o gerenciamento administrativo das categorias de chamados.
+
+Exemplos:
+
+- Hardware.
+- Software.
+- Redes.
+- Acessos e permissões.
+- Impressoras.
+- Sistemas internos.
+- Outros.
+
+Esses exemplos podem ser utilizados como categorias iniciais, não como chamados fictícios para simular métricas.
+
+## 6. Comentários e notas internas
+
+Implementar comentários públicos acessíveis aos usuários autorizados a visualizar o chamado.
+
+Implementar notas internas acessíveis somente aos técnicos e administradores autorizados.
+
+Cada registro deve conter autoria, conteúdo e data de criação.
+
+Notas internas não devem ser retornadas nas respostas destinadas aos funcionários.
+
+## 7. Histórico e auditoria
+
+Registrar automaticamente eventos relevantes:
+
+- Criação do chamado.
+- Atribuição e reatribuição.
+- Mudanças de status.
+- Mudanças de prioridade.
+- Resolução.
+- Outras alterações relevantes.
+
+Registrar autor, chamado relacionado, tipo de evento, data e hora e valores anteriores e posteriores, quando aplicável.
+
+Garantir consistência transacional entre as alterações e seus registros de auditoria.
+
+Apresentar uma timeline na página de detalhes do chamado, respeitando a visibilidade de cada evento.
+
+## 8. Dashboard
+
+Construir um dashboard profissional alimentado por consultas reais ao PostgreSQL.
+
+Indicadores previstos:
+
+- Total de chamados.
+- Chamados abertos.
+- Chamados em andamento.
+- Chamados resolvidos.
+- Chamados críticos.
+- Chamados por categoria.
+- Chamados por prioridade.
+- Chamados por técnico.
+- Tempo médio de resolução.
+- Evolução dos chamados por período.
+- Indicadores de SLA quando implementados.
+
+Utilizar Chart.js para os gráficos.
+
+Implementar filtros relevantes e respeitar as permissões dos usuários.
+
+Quando não existirem dados, apresentar estados vazios apropriados. Não utilizar valores inventados para simular resultados reais.
+
+## 9. SLA
+
+Implementar políticas de nível de serviço por prioridade.
+
+Utilizar inicialmente os seguintes valores ilustrativos, sujeitos à aprovação antes da implementação:
+
+| Prioridade | Primeira resposta | Resolução |
+| --- | --- | --- |
+| CRITICAL | 15 minutos | 4 horas |
+| HIGH | 1 hora | 8 horas |
+| MEDIUM | 4 horas | 24 horas |
+| LOW | 8 horas | 48 horas |
+
+Inicialmente, considerar horas corridas.
+
+Preparar o desenho da funcionalidade para possível evolução futura com horário comercial e feriados.
+
+Definir antes da implementação o comportamento dos prazos durante estados de espera, fechamento e reabertura.
+
+Identificar chamados dentro do prazo, próximos do vencimento e com SLA violado.
+
+## 10. Notificações
+
+Implementar notificações internas no sistema para eventos relevantes:
+
+- Novo chamado.
+- Atribuição de chamado.
+- Alteração de status.
+- Novo comentário.
+- Resolução.
+- SLA próximo do vencimento.
+- SLA violado.
+
+Permitir marcar notificações como lidas.
+
+Evitar notificações duplicadas e respeitar os destinatários autorizados.
+
+E-mail e outros canais externos ficam como evoluções futuras.
+
+## 11. Interface visual
+
+O TechDesk deverá possuir aparência de um software SaaS profissional e moderno.
+
+Diretrizes:
+
+- Interface limpa e consistente.
+- Sidebar de navegação.
+- Cabeçalho com informações do usuário.
+- Cards de indicadores.
+- Tabelas organizadas.
+- Filtros e pesquisa de chamados.
+- Badges de prioridade e status.
+- Formulários claros.
+- Timeline de atendimento.
+- Gráficos de dashboard.
+- Layout responsivo.
+- Estados de carregamento, erro e ausência de dados.
+- Navegação adequada ao perfil autenticado.
+
+Telas previstas:
+
+- Login.
+- Dashboard.
+- Listagem de chamados.
+- Meus chamados.
+- Abertura de chamado.
+- Detalhes do chamado.
+- Chamados disponíveis para atendimento.
+- Chamados atribuídos ao técnico.
+- Gerenciamento de usuários.
+- Gerenciamento de categorias.
+- Notificações.
+- Relatórios e indicadores.
+
+A identidade visual detalhada deverá ser aprovada pelo usuário antes do desenvolvimento do frontend.
+
+## 12. Segurança
+
+- Hash seguro de senhas.
+- Autenticação JWT.
+- Validação de assinatura e expiração dos tokens.
+- Controle de acesso por perfil e propriedade do recurso.
+- Validação de entradas com Pydantic.
+- Variáveis de ambiente para configurações sensíveis.
+- Proteção de credenciais e segredos.
+- Consultas parametrizadas.
+- Respostas sem exposição indevida de informações sensíveis.
+- Tratamento adequado de erros.
+- Configurações seguras para publicação.
+
+## 13. Testes obrigatórios
+
+A suíte deverá cobrir, no mínimo:
+
+- Login válido e inválido.
+- Tokens inválidos e expirados.
+- Funcionário abre chamado.
+- Funcionário acompanha seus próprios chamados.
+- Funcionário não acessa chamados de outros usuários.
+- Técnico assume chamado disponível.
+- Funcionário não consegue assumir chamado.
+- Dois técnicos não conseguem assumir simultaneamente o mesmo chamado.
+- Alterações válidas e inválidas de status.
+- Técnico resolve chamado com solução registrada.
+- Resolução sem solução é recusada.
+- Data de resolução registrada.
+- Histórico de alterações consistente.
+- Notas internas protegidas.
+- Métricas do dashboard corretas.
+- Cálculo de SLA.
+- Permissões e duplicidade de notificações.
+
+Utilizar testes isolados e um banco de testes apropriado.
+
+## 14. Funcionalidades secundárias
+
+Após concluir e validar o núcleo do sistema, considerar:
+
+- Avaliação do atendimento.
+- Anexos em chamados.
+- Base de conhecimento.
+- Exportação de relatórios.
+
+Essas funcionalidades são melhorias planejadas e não devem comprometer a entrega do núcleo do projeto.
+
+## 15. Entrega final
+
+- Sistema funcional.
+- Código organizado.
+- Banco de dados persistente.
+- Migrações reproduzíveis.
+- Testes automatizados.
+- Documentação da API.
+- README completo.
+- Instruções de instalação e execução.
+- Documentação da arquitetura.
+- Capturas de tela.
+- Demonstração do sistema.
+- Repositório GitHub organizado.
+- Publicação em ambiente autorizado.
+
+## 16. Regras de desenvolvimento
+
+- Trabalhe conforme o roadmap.
+- Consulte a especificação antes de implementar funcionalidades.
+- Preserve as etapas já concluídas.
+- Não altere a arquitetura ou a stack sem aprovação.
+- Explique as implementações de forma didática.
+- Informe como posso testar pessoalmente cada funcionalidade.
+- Utilize dados reais nas funcionalidades entregues.
+- Não faça commits ou pushes sem autorização.
+- Atualize PROGRESS.md após cada etapa.
+- Apresente pendências e decisões ainda necessárias.
+- Não invente funcionalidades concluídas.
