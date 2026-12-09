@@ -7,7 +7,7 @@
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/helpdesk.css">
-  <script src="/static/helpdesk.js" defer></script>
+  <script src="/static/helpdesk.js" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
@@ -36,21 +36,171 @@
   <div id="workspace" class="workspace" hidden>
     <aside class="sidebar">
       <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
-      <nav aria-label="Navegação principal">
-        <a class="nav-link" href="#inicio" aria-current="page">Início</a>
-      </nav>
+      <p class="nav-label">Atendimento</p>
+      <nav id="ticket-navigation" aria-label="Filas de chamados"></nav>
+      <button class="nav-link" type="button" data-open-ticket hidden>＋ Abrir chamado</button>
     </aside>
     <div class="content">
       <header class="topbar">
-        <div>
-          <strong id="user-name"></strong>
-          <span id="user-role"></span>
-        </div>
-        <button id="logout" class="btn btn-outline-secondary" type="button">Sair</button>
+        <form id="global-search" class="global-search" role="search" aria-label="Busca global">
+          <label class="visually-hidden" for="global-query">Buscar por título ou código</label>
+          <input class="form-control" id="global-query" type="search" maxlength="100" placeholder="Buscar chamados">
+          <button type="submit" aria-label="Buscar chamados">⌕</button>
+        </form>
+        <details class="profile">
+          <summary>
+            <span id="user-avatar" class="avatar" aria-hidden="true"></span>
+            <span><strong id="user-name"></strong><small id="user-role"></small></span>
+          </summary>
+          <div class="profile-menu">
+            <button id="logout" class="btn btn-outline-secondary w-100" type="button">Sair</button>
+          </div>
+        </details>
       </header>
       <main class="welcome">
-        <h1 id="inicio" tabindex="-1">Central de chamados</h1>
-        <p>Você entrou no HelpDesk.</p>
+        <div id="ticket-list-view">
+          <header class="page-heading page-heading-actions">
+            <div>
+              <h1 id="ticket-title" tabindex="-1">Chamados</h1>
+              <p id="ticket-description"></p>
+            </div>
+            <button class="btn btn-primary" type="button" data-open-ticket hidden>＋ Abrir chamado</button>
+          </header>
+          <nav id="queue-tabs" class="queue-tabs" aria-label="Alternar fila de atendimento" hidden></nav>
+          <section class="ticket-panel" aria-labelledby="ticket-title">
+            <form id="ticket-filters" class="ticket-filters">
+              <div>
+                <label class="form-label" for="ticket-search">Título ou código</label>
+                <input class="form-control" id="ticket-search" name="q" type="search"
+                       maxlength="100" placeholder="Ex.: VPN ou HD-000001">
+              </div>
+              <div>
+                <label class="form-label" for="ticket-status">Status</label>
+                <select class="form-select" id="ticket-status" name="status">
+                  <option value="">Todos</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="ticket-priority">Prioridade</label>
+                <select class="form-select" id="ticket-priority" name="priority">
+                  <option value="">Todas</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="ticket-category">Categoria</label>
+                <select class="form-select" id="ticket-category" name="category_id">
+                  <option value="">Todas</option>
+                </select>
+              </div>
+              <div class="filter-actions">
+                <button class="btn btn-primary" type="submit">Filtrar</button>
+                <button id="clear-ticket-filters" class="btn btn-outline-secondary" type="button">Limpar filtros</button>
+              </div>
+            </form>
+            <div id="ticket-results" class="ticket-results" hidden>
+              <div class="table-frame" tabindex="0" role="region" aria-label="Tabela de chamados">
+                <table class="table ticket-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Chamado</th>
+                      <th scope="col">Prioridade</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Categoria</th>
+                      <th scope="col">Criado em</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ticket-rows"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="ticket-footer">
+              <p id="ticket-message" role="status"></p>
+              <button id="ticket-retry" class="btn btn-primary" type="button" hidden>
+                Tentar novamente
+              </button>
+              <nav id="ticket-pagination" class="ticket-pagination" aria-label="Páginas de chamados" hidden>
+                <button id="previous-tickets" class="btn btn-outline-secondary" type="button">Anterior</button>
+                <button id="next-tickets" class="btn btn-outline-secondary" type="button">Próxima</button>
+              </nav>
+            </div>
+          </section>
+        </div>
+        <section id="ticket-opening" hidden>
+          <header class="page-heading">
+            <button class="back-link" type="button" data-back-to-tickets>← Voltar à lista</button>
+            <h1 id="opening-title" tabindex="-1">Abrir chamado</h1>
+            <p>Descreva o que aconteceu para a equipe de TI iniciar o atendimento.</p>
+          </header>
+          <div class="form-layout">
+            <section class="pane">
+              <h2 class="pane-heading">Dados do chamado</h2>
+              <form id="ticket-opening-form" class="pane-body form-stack" method="post">
+                <div class="field">
+                  <label for="opening-subject">Título</label>
+                  <input class="form-control" id="opening-subject" name="title" required
+                         maxlength="200" placeholder="Ex.: Sem acesso ao sistema financeiro">
+                </div>
+                <div class="field">
+                  <label for="opening-description">Descrição</label>
+                  <textarea class="form-control" id="opening-description" name="description"
+                            rows="4" maxlength="10000" required></textarea>
+                </div>
+                <div class="field">
+                  <label for="opening-category">Categoria</label>
+                  <select class="form-select" id="opening-category" name="category_id" required>
+                    <option value="">Selecione uma categoria</option>
+                  </select>
+                </div>
+                <p id="opening-error" class="form-error" role="alert" hidden></p>
+                <div class="actions">
+                  <button id="send-ticket" type="submit" class="btn btn-primary" disabled>Abrir chamado</button>
+                  <button type="button" class="btn btn-outline-secondary" data-back-to-tickets>Cancelar</button>
+                </div>
+              </form>
+            </section>
+            <section class="pane">
+              <h2 class="pane-heading">Solicitação</h2>
+              <dl class="pane-body fact-list">
+                <div><dt>Solicitante</dt><dd id="opening-user"></dd></div>
+                <div><dt>Status inicial</dt><dd><span class="badge ticket-badge" data-value="OPEN">Aberto</span></dd></div>
+                <div><dt>Prioridade inicial</dt><dd><span class="badge ticket-badge" data-value="MEDIUM">Média</span></dd></div>
+              </dl>
+            </section>
+          </div>
+        </section>
+        <section id="ticket-detail" hidden>
+          <header class="page-heading">
+            <button class="back-link" type="button" data-back-to-tickets>← Voltar à lista</button>
+            <div class="page-heading-actions">
+              <div>
+                <h1 id="detail-title" tabindex="-1">Detalhes do chamado</h1>
+                <p><span id="detail-code" class="ticket-kicker"></span><span id="detail-category"></span></p>
+              </div>
+              <div id="detail-badges" class="actions"></div>
+            </div>
+          </header>
+          <p id="detail-message" role="status" hidden></p>
+          <div id="detail-content" class="detail-grid" hidden>
+            <div class="detail-main">
+              <section class="pane">
+                <h2 class="pane-heading">Descrição</h2>
+                <p id="detail-description" class="pane-body prose"></p>
+              </section>
+              <section class="pane" id="detail-solution-pane" hidden>
+                <h2 class="pane-heading">Solução registrada</h2>
+                <p id="detail-solution" class="pane-body prose"></p>
+              </section>
+              <section class="pane" id="detail-diagnosis-pane" hidden>
+                <h2 class="pane-heading">Diagnóstico</h2>
+                <p id="detail-diagnosis" class="pane-body prose"></p>
+              </section>
+            </div>
+            <section class="pane">
+              <h2 class="pane-heading">Dados do chamado</h2>
+              <dl class="pane-body fact-list" id="detail-facts"></dl>
+            </section>
+          </div>
+        </section>
       </main>
     </div>
   </div>
