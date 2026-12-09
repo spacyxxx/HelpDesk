@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-app = FastAPI(title="TechDesk")
+app = FastAPI(title="HelpDesk")
 
 
 @app.get("/health")

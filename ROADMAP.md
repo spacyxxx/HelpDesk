@@ -1,4 +1,4 @@
-# Roadmap do TechDesk
+# Roadmap do HelpDesk
 
 O plano prevê oito semanas, com cinco sessões de duas horas por semana, totalizando 80 horas. Cada linha corresponde a uma sessão. Os critérios indicam como verificar a entrega. Consulte [SPECIFICATION.md](SPECIFICATION.md) para os requisitos e PROGRESS.md para o estado real e aguarde autorização antes de iniciar a próxima etapa. Se uma tarefa exceder a sessão, registre o que falta e retome antes de avançar.
 
