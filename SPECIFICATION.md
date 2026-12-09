@@ -116,9 +116,36 @@ Cada chamado deverá possuir, no mínimo:
 - Impedir acesso indevido aos chamados de outros funcionários.
 - Definir e documentar as transições, condições de fechamento e eventuais regras de reabertura antes da implementação.
 
+### Ciclo de vida
+
+| Estado atual | Próximo estado | Condição |
+| --- | --- | --- |
+| OPEN | IN_PROGRESS | O técnico assume o chamado disponível ou inicia o atendimento de um chamado já atribuído a si. A atribuição administrativa, por si só, mantém o chamado aberto. |
+| IN_PROGRESS | WAITING_USER ou WAITING_THIRD_PARTY | O técnico responsável sinaliza de quem depende a continuidade do atendimento. |
+| WAITING_USER ou WAITING_THIRD_PARTY | IN_PROGRESS | O técnico responsável retoma o atendimento. |
+| IN_PROGRESS | RESOLVED | O técnico responsável informa uma solução com conteúdo. O sistema grava a data de resolução. |
+| RESOLVED | CLOSED | O solicitante confirma a solução ou um administrador encerra o chamado. |
+| RESOLVED | IN_PROGRESS | O solicitante ou um administrador reabre o chamado quando o problema persiste, antes do fechamento. |
+
+O estado CLOSED é definitivo. Na reabertura, o chamado mantém o técnico responsável e a data da primeira resposta. A solução e a data de resolução atuais são limpas para permitir uma nova resolução. O histórico preserva o atendimento anterior quando a auditoria estiver integrada.
+
+A primeira entrada em IN_PROGRESS registra a primeira resposta. A atribuição ou reatribuição administrativa exige um usuário com perfil técnico e se aplica a chamados abertos ou em atendimento, inclusive durante a espera. O técnico responsável pode registrar diagnóstico nesses mesmos estados. Um chamado fechado não aceita alterações.
+
+O identificador público é gerado pelo banco a partir do ID interno, com o prefixo HD- e pelo menos seis dígitos.
+O funcionário autenticado é o solicitante na abertura. A prioridade inicial é MEDIUM e pode ser alterada depois por um administrador.
+
+### Consulta de chamados
+
+Lista e detalhe aplicam o mesmo recorte por perfil. Funcionários veem os próprios chamados. Técnicos veem os chamados OPEN sem responsável e os atribuídos a si. Administradores veem todos. Um chamado fora do recorte retorna HTTP 404, assim como um código inexistente.
+
+A lista permite filtrar por status, prioridade e categoria, pesquisar por título ou código público e paginar por limite e deslocamento. O filtro `queue` recorta os disponíveis (`available`) ou os atribuídos ao próprio usuário (`mine`) dentro da visibilidade do perfil.
+
+O detalhe inclui a descrição e a solução registrada. O diagnóstico é visível no detalhe apenas para administradores e para o técnico responsável.
+
 ## 5. Categorias
 
 Permitir o gerenciamento administrativo das categorias de chamados.
+Usuários autenticados podem consultar as categorias. Administradores podem criar, renomear e excluir categorias. Categorias vinculadas a chamados devem ser preservadas.
 
 Exemplos:
 
