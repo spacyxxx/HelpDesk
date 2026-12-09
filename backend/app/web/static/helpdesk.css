@@ -1,0 +1,110 @@
+:root {
+  color-scheme: light;
+  --canvas: #f3f6fa;
+  --surface: #fff;
+  --ink: #17263d;
+  --muted: #465771;
+  --line: #dce5ef;
+  --blue: #2056bd;
+  --nav: #12223b;
+  --bs-body-font-family: "Segoe UI", system-ui, sans-serif;
+  --bs-body-color: var(--ink);
+  --bs-body-bg: var(--canvas);
+}
+
+[hidden] { display: none !important; }
+
+h1 {
+  font-weight: 700;
+  letter-spacing: -.04em;
+}
+
+h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
+.intro, .welcome p, #user-role { color: var(--muted); }
+
+:focus-visible {
+  outline: 3px solid #2a6fdb;
+  outline-offset: 3px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.brand-mark {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--blue);
+  --bs-btn-border-color: var(--blue);
+  --bs-btn-hover-bg: #18489f;
+  --bs-btn-hover-border-color: #18489f;
+}
+
+.form-control { background-color: var(--surface); }
+
+.login-view {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 4rem);
+  background: radial-gradient(ellipse at 50% 0, #e7effc, var(--canvas) 63%);
+}
+
+.login-credentials {
+  width: min(100%, 520px);
+  padding: clamp(1.5rem, 5vw, 3.875rem);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 20px 65px #253f6118;
+}
+
+.login-credentials .brand { margin-bottom: 2.5rem; }
+.intro { margin-bottom: 1.5rem; }
+
+.workspace {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr);
+}
+
+.sidebar {
+  padding: 1.75rem 1rem;
+  background: var(--nav);
+  color: white;
+}
+
+.sidebar .nav-link {
+  padding: .65rem .75rem;
+  border-radius: .65rem;
+  background: #273b58;
+  color: white;
+}
+
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1rem;
+  min-height: 68px;
+  padding: .75rem clamp(1rem, 3vw, 2.625rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+#user-role { display: block; font-size: .875rem; }
+#user-name { overflow-wrap: anywhere; }
+.welcome { padding: clamp(1rem, 3vw, 2.625rem); }
+
+@media (max-width: 700px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { padding: 1rem; }
+  .topbar { justify-content: space-between; }
+}
