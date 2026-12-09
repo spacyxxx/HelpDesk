@@ -39,6 +39,13 @@
       <p class="nav-label">Atendimento</p>
       <nav id="ticket-navigation" aria-label="Filas de chamados"></nav>
       <button class="nav-link" type="button" data-open-ticket hidden>＋ Abrir chamado</button>
+      <div id="admin-navigation" hidden>
+        <p class="nav-label">Administração</p>
+        <nav aria-label="Administração">
+          <button class="nav-link" type="button" data-admin="users">Usuários</button>
+          <button class="nav-link" type="button" data-admin="categories">Categorias</button>
+        </nav>
+      </div>
     </aside>
     <div class="content">
       <header class="topbar">
@@ -181,6 +188,10 @@
           </header>
           <p id="detail-message" role="status" hidden></p>
           <div id="detail-content" class="detail-grid" hidden>
+            <section id="detail-actions-pane" class="pane detail-actions-pane" hidden>
+              <h2 class="pane-heading">Ações do atendimento</h2>
+              <div id="detail-actions" class="pane-body detail-actions"></div>
+            </section>
             <div class="detail-main">
               <section class="pane">
                 <h2 class="pane-heading">Descrição</h2>
@@ -195,14 +206,41 @@
                 <p id="detail-diagnosis" class="pane-body prose"></p>
               </section>
             </div>
-            <section class="pane">
+            <section class="pane detail-side">
               <h2 class="pane-heading">Dados do chamado</h2>
               <dl class="pane-body fact-list" id="detail-facts"></dl>
             </section>
           </div>
         </section>
+        <section id="admin-view" hidden>
+          <header class="page-heading page-heading-actions">
+            <div>
+              <h1 id="admin-title" tabindex="-1"></h1>
+              <p id="admin-description"></p>
+            </div>
+            <button class="btn btn-primary" type="button" id="admin-create" disabled></button>
+          </header>
+          <section class="pane" aria-labelledby="admin-panel-title">
+            <h2 class="pane-heading" id="admin-panel-title"></h2>
+            <p class="pane-body" id="admin-message" role="status" hidden></p>
+            <div class="admin-rows" id="admin-rows"></div>
+          </section>
+        </section>
       </main>
     </div>
   </div>
+  <dialog id="action-dialog" class="operation-dialog" aria-labelledby="dialog-title">
+    <header class="dialog-header">
+      <h2 id="dialog-title"></h2>
+    </header>
+    <form class="dialog-body form-stack" id="dialog-form" method="post">
+      <div class="form-stack" id="dialog-fields"></div>
+      <p class="form-error" id="dialog-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="btn btn-primary" id="dialog-submit" type="submit"></button>
+        <button class="btn btn-outline-secondary" id="dialog-cancel" type="button">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

@@ -1,5 +1,7 @@
 import { createTicketList } from './tickets.js';
 import { createTicketPages } from './ticket-pages.js';
+import { createAdminPages, initials, roleLabels } from './admin.js';
+import { createOperationDialog } from './operation-dialog.js';
 
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');
@@ -11,11 +13,6 @@ const userRole = document.querySelector('#user-role');
 const userAvatar = document.querySelector('#user-avatar');
 const listView = document.querySelector('#ticket-list-view');
 let accessToken;
-const roleLabels = {
-  admin: 'Administrador',
-  technician: 'Técnico',
-  employee: 'Funcionário',
-};
 
 function showError(message) {
   errorMessage.textContent = message;
@@ -24,6 +21,8 @@ function showError(message) {
 
 function closeWorkspace(message) {
   accessToken = undefined;
+  dialog.close();
+  adminPages.hide();
   ticketPages.stop();
   ticketList.stop();
   workspace.hidden = true;
@@ -49,8 +48,13 @@ async function request(path, options = {}) {
   return response;
 }
 
-const ticketPages = createTicketPages(request, () => ticketList.resume());
+const dialog = createOperationDialog();
+const adminPages = createAdminPages(request, dialog, () => ticketList.invalidateCategories(), () => {
+  closeWorkspace('Seu cadastro foi atualizado. Entre novamente para continuar.');
+});
+const ticketPages = createTicketPages(request, dialog, () => ticketList.resume());
 const ticketList = createTicketList(request, () => {
+  adminPages.hide();
   ticketPages.hide();
   listView.hidden = false;
 }, (publicId) => {
@@ -63,16 +67,24 @@ for (const button of document.querySelectorAll('[data-open-ticket]')) {
     ticketPages.openForm();
   });
 }
+for (const button of document.querySelectorAll('[data-admin]')) {
+  button.addEventListener('click', () => {
+    listView.hidden = true;
+    ticketPages.hide();
+    document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
+    adminPages.show(button.dataset.admin);
+  });
+}
 
 function showWorkspace(profile, token) {
   accessToken = token;
   userName.textContent = profile.name;
   userRole.textContent = roleLabels[profile.role] ?? '';
-  userAvatar.textContent = profile.name.trim().split(/\s+/).slice(0, 2)
-    .map((part) => [...part][0]).join('').toUpperCase();
+  userAvatar.textContent = initials(profile.name);
   login.hidden = true;
   workspace.hidden = false;
   ticketPages.start(profile);
+  adminPages.start(profile);
   ticketList.start(profile.role);
 }
 

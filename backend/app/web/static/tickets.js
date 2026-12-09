@@ -7,7 +7,7 @@ const statusLabels = {
   RESOLVED: 'Resolvido',
   CLOSED: 'Fechado',
 };
-const priorityLabels = {
+export const priorityLabels = {
   LOW: 'Baixa',
   MEDIUM: 'Média',
   HIGH: 'Alta',
@@ -123,6 +123,7 @@ export function createTicketList(request, onShowList, openDetail) {
     if (queue) {
       query.set('queue', queue);
     }
+    navigation.querySelector(`[data-queue="${queue}"]`)?.setAttribute('aria-current', 'page');
 
     try {
       const [tickets, categoryList] = await Promise.all([
@@ -237,6 +238,10 @@ export function createTicketList(request, onShowList, openDetail) {
       onShowList();
       title.focus();
       load();
+    },
+    invalidateCategories() {
+      categories = undefined;
+      category.options.length = 1;
     },
     stop() {
       controller?.abort();

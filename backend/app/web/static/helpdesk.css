@@ -280,8 +280,43 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   gap: 17px;
   align-items: start;
 }
-.detail-grid { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); }
-.detail-main { display: grid; gap: 15px; min-width: 0; }
+.detail-grid {
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  grid-template-areas: "main controls" "main facts";
+  grid-template-rows: auto 1fr;
+}
+.detail-grid:not(:has(.detail-actions-pane:not([hidden]))) { grid-template-areas: "main facts"; }
+.detail-main { grid-area: main; display: grid; gap: 15px; min-width: 0; }
+.detail-actions-pane { grid-area: controls; }
+.detail-side { grid-area: facts; }
+.detail-actions { display: grid; gap: 8px; }
+.detail-actions .btn { text-align: left; }
+#admin-navigation { margin-top: 1.25rem; }
+.admin-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 17px;
+  border-bottom: 1px solid #e8eef5;
+}
+.admin-row:last-child { border: 0; }
+.admin-name { min-width: 0; overflow-wrap: anywhere; }
+.admin-name > * { display: block; }
+.admin-name small, .role-label { color: var(--muted); font-size: 13px; }
+.operation-dialog {
+  width: min(100% - 2rem, 550px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  box-shadow: 0 16px 50px #162c4b2b;
+}
+.operation-dialog::backdrop { background: #12223b80; }
+.dialog-header { padding: 10px 17px; border-bottom: 1px solid var(--line); }
+.dialog-header h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.dialog-body { padding: 17px; }
+.dialog-body p { margin: 0; }
 .pane {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -361,9 +396,17 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
     font-size: 11px;
     font-weight: 680;
   }
+  .admin-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-inline: 12px;
+    gap: 7px;
+  }
+  .admin-row .role-label { grid-column: 2; }
 }
 
 @media (max-width: 1050px) {
   .ticket-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
   .form-layout, .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-grid { grid-template-areas: "main" "controls" "facts"; grid-template-rows: auto; }
+  .detail-grid:not(:has(.detail-actions-pane:not([hidden]))) { grid-template-areas: "main" "facts"; }
 }
