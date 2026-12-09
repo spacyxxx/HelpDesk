@@ -1,8 +1,8 @@
-# Especificação do TechDesk
+# Especificação do HelpDesk
 
 ## 1. Visão do projeto
 
-**Nome:** TechDesk.
+**Nome:** HelpDesk.
 
 **Objetivo:** construir um sistema web profissional e funcional de gerenciamento de chamados de suporte técnico, destinado a empresas e departamentos de TI.
 
@@ -224,7 +224,7 @@ E-mail e outros canais externos ficam como evoluções futuras.
 
 ## 11. Interface visual
 
-O TechDesk deverá possuir aparência de um software SaaS profissional e moderno.
+O HelpDesk deverá possuir aparência de um software SaaS profissional e moderno.
 
 Diretrizes:
 

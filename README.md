@@ -1,4 +1,4 @@
-# TechDesk
+# HelpDesk
 
 Sistema web de gerenciamento de chamados de suporte técnico. A primeira entrega da API permite verificar que o servidor está em execução.
 
