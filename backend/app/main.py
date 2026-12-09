@@ -1,6 +1,26 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from .routers import auth, users
 
 app = FastAPI(title="HelpDesk")
+app.include_router(auth.router)
+app.include_router(users.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    details = [
+        {"loc": item["loc"], "type": item["type"], "msg": item["msg"]}
+        for item in error.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": details},
+    )
 
 
 @app.get("/health")

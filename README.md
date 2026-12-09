@@ -78,6 +78,42 @@ Com o serviço `db` saudável e as dependências do backend instaladas, execute 
 .\venv\Scripts\python.exe -m alembic -c backend/alembic.ini current
 ```
 
-A primeira linha testa o acesso pelo SQLAlchemy e imprime `1`. A segunda aplica as revisões disponíveis. A terceira mostra a revisão aplicada. Até que a primeira revisão seja criada, o comando pode terminar sem imprimir um identificador.
+A primeira linha testa o acesso pelo SQLAlchemy e imprime `1`. A segunda aplica as revisões disponíveis. A terceira mostra a revisão aplicada. A revisão `60a9686789ba` cria a tabela de usuários.
 
 A API e o Alembic leem a mesma configuração de banco no `.env`. Variáveis definidas no ambiente têm precedência. O host padrão da API local é `127.0.0.1` e pode ser configurado com `POSTGRES_HOST`. As rotas que precisarem do banco poderão receber uma sessão via `Depends(get_db)`. A dependência fecha a sessão ao fim da requisição, e o serviço decide quando confirmar a transação.
+
+Para inspecionar a tabela e suas restrições no PostgreSQL pelo Compose, execute:
+
+```powershell
+docker compose exec db psql -U helpdesk -d helpdesk -c '\d users'
+```
+
+Se você personalizou o usuário ou o banco no `.env`, ajuste os argumentos `-U` e `-d`. A saída mostra a chave primária, o índice único sobre `lower(email)` e a restrição que limita os perfis a `admin`, `technician` e `employee`.
+
+## Gerenciar usuários pelo terminal
+
+Com o Compose em execução e a migração aplicada, liste, crie ou atualize usuários:
+
+```powershell
+docker compose exec backend python -m app.manage_users list
+docker compose exec backend python -m app.manage_users create --name "Ana Ribeiro" --email ana@example.com --role employee
+docker compose exec backend python -m app.manage_users update 1 --name "Ana Ribeiro" --email ana@example.com --role technician
+```
+
+Use o ID exibido pela listagem no lugar de `1`. Informe o nome, o e-mail e o perfil desejados ao atualizar. Na criação, o terminal pede uma senha de 6 a 30 caracteres e a confirmação sem eco. O banco guarda o hash Argon2id, e a saída exibe ID, nome, e-mail e perfil.
+
+## Testar o login pelo Swagger
+
+Em um ambiente novo, configure `JWT_SECRET` no `.env` com um segredo aleatório de pelo menos 32 bytes. Recrie o backend com `docker compose up -d --build --wait backend` para carregar a configuração.
+
+1. Abra a [documentação interativa](http://127.0.0.1:8000/docs) e escolha **POST /auth/login → Try it out**.
+2. Preencha `email` e `password` com os dados de uma conta criada pelo terminal e clique em **Execute**.
+3. Credenciais válidas retornam HTTP 200, um `access_token` válido por 30 minutos e `token_type` igual a `bearer`. Senha incorreta ou e-mail desconhecido retornam o mesmo erro HTTP 401.
+
+## Testar rotas protegidas
+
+1. Faça login no Swagger. Clique em **Authorize** e cole apenas o valor de `access_token`. O Swagger acrescenta o prefixo `Bearer` ao cabeçalho.
+2. Execute **GET /auth/me** para ver o ID, nome, e-mail e perfil da própria conta.
+3. Execute **GET /users** para testar a permissão. Administradores recebem a lista com HTTP 200. Técnicos e funcionários recebem HTTP 403.
+
+Sem token válido, ambas as rotas retornam HTTP 401. O backend consulta o perfil atual no banco a cada requisição protegida.
