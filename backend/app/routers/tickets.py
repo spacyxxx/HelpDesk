@@ -29,9 +29,11 @@ from ..services.tickets import (
     change_priority,
     change_status,
     claim_ticket,
+    create_internal_note,
     create_public_comment,
     create_ticket,
     get_ticket,
+    list_internal_notes,
     list_public_comments,
     list_tickets,
     record_diagnosis,
@@ -101,6 +103,20 @@ def add_comment(
     public_id: PublicId, data: TicketCommentCreate, user: CurrentUser, session: DatabaseSession
 ) -> TicketCommentResponse:
     return create_public_comment(session, user, public_id, data)
+
+
+@router.get("/{public_id}/notes")
+def read_notes(
+    public_id: PublicId, user: CurrentUser, session: DatabaseSession
+) -> list[TicketCommentResponse]:
+    return list_internal_notes(session, user, public_id)
+
+
+@router.post("/{public_id}/notes", status_code=status.HTTP_201_CREATED)
+def add_note(
+    public_id: PublicId, data: TicketCommentCreate, user: CurrentUser, session: DatabaseSession
+) -> TicketCommentResponse:
+    return create_internal_note(session, user, public_id, data)
 
 
 @router.patch("/{public_id}/assignment")

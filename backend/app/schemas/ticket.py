@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from ..models import TicketPriority, TicketStatus
+from ..models import TicketPriority, TicketStatus, UserRole
 
 
 class CategoryWrite(BaseModel):
@@ -76,6 +76,7 @@ class TicketCommentResponse(BaseModel):
     id: int
     author_id: int
     author_name: str
+    author_role: UserRole
     content: str
     created_at: datetime
 

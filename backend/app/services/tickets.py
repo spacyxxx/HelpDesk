@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from enum import Enum, auto
 
-from sqlalchemy import ColumnElement, Select, and_, or_, select
+from sqlalchemy import ColumnElement, Select, and_, false, or_, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
 
@@ -119,10 +119,14 @@ def get_ticket(
     return _ticket_detail(ticket, user) if ticket is not None else None
 
 
-def _ticket_detail(ticket: Ticket, user: User) -> StaffTicketDetail | TicketDetail:
-    if user.role == UserRole.ADMIN or (
+def _can_view_internal(ticket: Ticket, user: User) -> bool:
+    return user.role == UserRole.ADMIN or (
         user.role == UserRole.TECHNICIAN and ticket.assignee_id == user.id
-    ):
+    )
+
+
+def _ticket_detail(ticket: Ticket, user: User) -> StaffTicketDetail | TicketDetail:
+    if _can_view_internal(ticket, user):
         return StaffTicketDetail.model_validate(ticket)
     return TicketDetail.model_validate(ticket)
 
@@ -136,11 +140,14 @@ def _lock_ticket(session: Session, user: User, public_id: str) -> Ticket:
     return ticket
 
 
-def _comment_response(comment: TicketComment, author_name: str) -> TicketCommentResponse:
+def _comment_response(
+    comment: TicketComment, author_name: str, author_role: UserRole
+) -> TicketCommentResponse:
     return TicketCommentResponse(
         id=comment.id,
         author_id=comment.author_id,
         author_name=author_name,
+        author_role=author_role,
         content=comment.content,
         created_at=comment.created_at,
     )
@@ -149,16 +156,35 @@ def _comment_response(comment: TicketComment, author_name: str) -> TicketComment
 def list_public_comments(
     session: Session, user: User, public_id: str
 ) -> list[TicketCommentResponse]:
-    # Preserve the visible ticket even when it has no public comments.
+    return _list_comments(session, user, public_id, TicketCommentVisibility.PUBLIC, true())
+
+
+def list_internal_notes(
+    session: Session, user: User, public_id: str
+) -> list[TicketCommentResponse]:
+    allowed: ColumnElement[bool] = false()
+    if user.role == UserRole.ADMIN:
+        allowed = true()
+    elif user.role == UserRole.TECHNICIAN:
+        allowed = Ticket.assignee_id == user.id
+    return _list_comments(session, user, public_id, TicketCommentVisibility.INTERNAL, allowed)
+
+
+def _list_comments(
+    session: Session, user: User, public_id: str, visibility: TicketCommentVisibility,
+    allowed: ColumnElement[bool],
+) -> list[TicketCommentResponse]:
+    # The outer join keeps visible tickets with no matching messages.
     query = (
         _visible_tickets(user)
-        .with_only_columns(TicketComment, User.name)
+        .with_only_columns(TicketComment, User.name, User.role, allowed.label("allowed"))
         .select_from(Ticket)
         .outerjoin(
             TicketComment,
             and_(
                 TicketComment.ticket_id == Ticket.id,
-                TicketComment.visibility == TicketCommentVisibility.PUBLIC,
+                TicketComment.visibility == visibility,
+                allowed,
             ),
         )
         .outerjoin(User, User.id == TicketComment.author_id)
@@ -168,9 +194,11 @@ def list_public_comments(
     rows = session.execute(query).all()
     if not rows:
         raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
+    if not rows[0].allowed:
+        raise TicketActionError(TicketErrorReason.FORBIDDEN, "Notas internas restritas.")
     return [
-        _comment_response(comment, author_name)
-        for comment, author_name in rows
+        _comment_response(comment, author_name, author_role)
+        for comment, author_name, author_role, _ in rows
         if comment is not None
     ]
 
@@ -178,7 +206,22 @@ def list_public_comments(
 def create_public_comment(
     session: Session, user: User, public_id: str, data: TicketCommentCreate
 ) -> TicketCommentResponse:
+    return _create_comment(session, user, public_id, data, TicketCommentVisibility.PUBLIC)
+
+
+def create_internal_note(
+    session: Session, user: User, public_id: str, data: TicketCommentCreate
+) -> TicketCommentResponse:
+    return _create_comment(session, user, public_id, data, TicketCommentVisibility.INTERNAL)
+
+
+def _create_comment(
+    session: Session, user: User, public_id: str, data: TicketCommentCreate,
+    visibility: TicketCommentVisibility,
+) -> TicketCommentResponse:
     ticket = _lock_ticket(session, user, public_id)
+    if visibility == TicketCommentVisibility.INTERNAL and not _can_view_internal(ticket, user):
+        raise TicketActionError(TicketErrorReason.FORBIDDEN, "Notas internas restritas.")
     if ticket.status == TicketStatus.CLOSED:
         raise TicketActionError(TicketErrorReason.CONFLICT, "Chamado fechado.")
 
@@ -186,11 +229,11 @@ def create_public_comment(
         ticket_id=ticket.id,
         author_id=user.id,
         content=data.content,
-        visibility=TicketCommentVisibility.PUBLIC,
+        visibility=visibility,
     )
     session.add(comment)
     session.flush()
-    result = _comment_response(comment, user.name)
+    result = _comment_response(comment, user.name, user.role)
     session.commit()
     return result
 

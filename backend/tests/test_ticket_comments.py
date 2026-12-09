@@ -54,6 +54,10 @@ def comment_targets(test_db, accounts, password):
                     ticket_id=closed.id, author_id=technician_id,
                     visibility=TicketCommentVisibility.PUBLIC, content="Comentário anterior.",
                 ),
+                TicketComment(
+                    ticket_id=closed.id, author_id=technician_id,
+                    visibility=TicketCommentVisibility.INTERNAL, content="Nota anterior.",
+                ),
             ]
         )
         outsiders = [
@@ -83,10 +87,13 @@ async def test_public_comments_persist_and_hide_internal_notes(
         )
         assert response.status_code == 201
         body = response.json()
-        assert set(body) == {"id", "content", "author_id", "author_name", "created_at"}
+        assert set(body) == {
+            "id", "content", "author_id", "author_name", "author_role", "created_at"
+        }
         assert body["content"] == f"Mensagem {role.value}"
         assert body["author_id"] == accounts[role][0]
         assert body["author_name"] == role.value
+        assert body["author_role"] == role.value
         assert datetime.fromisoformat(body["created_at"]).utcoffset() is not None
         expected.append(body)
 
@@ -171,3 +178,73 @@ async def test_rejects_invalid_comment_input(
         json=payload,
     )
     assert response.status_code == 422
+
+
+async def test_authorized_staff_can_publish_and_read_notes(
+    client, authorization, accounts, test_db, comment_targets
+) -> None:
+    assigned, _, _, _ = comment_targets
+    path = f"/tickets/{assigned}/notes"
+    notes = []
+    for role in (UserRole.TECHNICIAN, UserRole.ADMIN):
+        posted = await client.post(
+            path, headers=authorization[role], json={"content": f"Nota de {role.value}"}
+        )
+        assert posted.status_code == 201
+        assert posted.json()["author_id"] == accounts[role][0]
+        assert posted.json()["author_role"] == role.value
+        notes.append(posted.json())
+
+    ids = {note["id"] for note in notes}
+    for role in (UserRole.TECHNICIAN, UserRole.ADMIN):
+        listing = await client.get(path, headers=authorization[role])
+        assert listing.status_code == 200
+        assert [item for item in listing.json() if item["id"] in ids] == notes
+
+    for role in UserRole:
+        public = await client.get(f"/tickets/{assigned}/comments", headers=authorization[role])
+        assert public.status_code == 200
+        assert ids.isdisjoint(item["id"] for item in public.json())
+
+    with Session(test_db) as session:
+        persisted = session.scalars(
+            select(TicketComment).where(TicketComment.id.in_(ids))
+        ).all()
+        assert {item.id for item in persisted} == ids
+        assert all(item.visibility == TicketCommentVisibility.INTERNAL for item in persisted)
+
+
+async def test_notes_check_authentication_and_ticket_assignment(
+    client, authorization, jwt_secret, comment_targets
+) -> None:
+    assigned, available, _, outsiders = comment_targets
+    assigned_path = f"/tickets/{assigned}/notes"
+    payload = {"content": "Nota que não deve ser publicada"}
+    assert (await client.get(assigned_path)).status_code == 401
+    assert (await client.post(assigned_path, json=payload)).status_code == 401
+    for path, headers, expected in (
+        (assigned_path, authorization[UserRole.EMPLOYEE], 403),
+        (f"/tickets/{available}/notes", authorization[UserRole.TECHNICIAN], 403),
+        (
+            assigned_path,
+            {"Authorization": f"Bearer {create_access_token(outsiders[1], jwt_secret)}"},
+            404,
+        ),
+    ):
+        listed = await client.get(path, headers=headers)
+        posted = await client.post(path, headers=headers, json=payload)
+        assert listed.status_code == posted.status_code == expected
+        assert "Nota reservada." not in listed.text
+
+
+async def test_closed_ticket_allows_staff_to_read_previous_notes(
+    client, authorization, comment_targets
+) -> None:
+    _, _, closed, _ = comment_targets
+    path = f"/tickets/{closed}/notes"
+    technician = authorization[UserRole.TECHNICIAN]
+    posted = await client.post(path, headers=technician, json={"content": "Outra nota"})
+    assert posted.status_code == 409
+    listed = await client.get(path, headers=technician)
+    assert listed.status_code == 200
+    assert [item["content"] for item in listed.json()] == ["Nota anterior."]

@@ -210,6 +210,36 @@
                 <h2 class="pane-heading">Diagnóstico</h2>
                 <p id="detail-diagnosis" class="pane-body prose"></p>
               </section>
+              <section class="pane" aria-labelledby="discussion-title">
+                <h2 class="pane-heading" id="discussion-title">Comentários</h2>
+                <ol id="discussion-entries" class="comments" hidden></ol>
+                <p id="discussion-status" class="pane-body discussion-status" role="status" tabindex="-1" hidden></p>
+                <div class="pane-body" id="discussion-retry-panel" hidden>
+                  <button id="discussion-retry" class="btn btn-outline-secondary" type="button">
+                    Atualizar comentários
+                  </button>
+                </div>
+                <form id="discussion-form" class="pane-body comment-form form-stack" method="post" hidden>
+                  <div class="field" id="discussion-visibility-field" hidden>
+                    <label for="discussion-visibility">Visibilidade</label>
+                    <select class="form-select" id="discussion-visibility">
+                      <option value="comments">Resposta pública</option>
+                      <option value="notes">Nota interna</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="discussion-content">Mensagem</label>
+                    <textarea class="form-control" id="discussion-content" rows="4"
+                              maxlength="10000" required></textarea>
+                  </div>
+                  <p id="discussion-error" class="form-error" role="alert" hidden></p>
+                  <div class="actions">
+                    <button id="discussion-submit" class="btn btn-primary" type="submit" disabled>
+                      Publicar mensagem
+                    </button>
+                  </div>
+                </form>
+              </section>
             </div>
             <section class="pane detail-side">
               <h2 class="pane-heading">Dados do chamado</h2>
