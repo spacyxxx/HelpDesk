@@ -4,6 +4,8 @@ Sistema web de gerenciamento de chamados de suporte técnico. A primeira entrega
 
 ## Executar com Docker Compose
 
+Este fluxo requer os arquivos locais `compose.yaml` e `.env.example`, mantidos fora do repositório público.
+
 Abra o Docker Desktop e um terminal PowerShell na raiz do projeto. Se ainda não tiver um arquivo `.env`, copie o modelo e preencha `POSTGRES_PASSWORD` com uma senha exclusiva para o ambiente local.
 
 ```powershell
