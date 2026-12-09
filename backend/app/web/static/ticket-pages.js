@@ -1,5 +1,6 @@
 import { ticketBadges } from './tickets.js';
 import { renderTicketActions } from './ticket-actions.js';
+import { createTicketDiscussion } from './ticket-discussion.js';
 
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -37,11 +38,13 @@ export function createTicketPages(request, dialog, backToList) {
   const detailDescription = document.querySelector('#detail-description');
   const detailFacts = document.querySelector('#detail-facts');
   const openButtons = document.querySelectorAll('[data-open-ticket]');
+  const discussion = createTicketDiscussion(request, formatDate);
   let profile;
   let controller;
 
   function hide() {
     controller?.abort();
+    discussion.reset();
     opening.hidden = true;
     detail.hidden = true;
   }
@@ -159,6 +162,7 @@ export function createTicketPages(request, dialog, backToList) {
       }
       const categoryName = categories.find(({ id }) => id === ticket.category_id)?.name ?? '—';
       renderDetail(ticket, categoryName);
+      discussion.show(ticket, profile, signal);
       renderTicketActions(ticket, profile, {
         request,
         dialog,
