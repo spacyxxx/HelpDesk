@@ -5,9 +5,19 @@ from sqlalchemy import ColumnElement, Select, and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
 
-from ..models import Ticket, TicketPriority, TicketStatus, User, UserRole
+from ..models import (
+    Ticket,
+    TicketComment,
+    TicketCommentVisibility,
+    TicketPriority,
+    TicketStatus,
+    User,
+    UserRole,
+)
 from ..schemas.ticket import (
     StaffTicketDetail,
+    TicketCommentCreate,
+    TicketCommentResponse,
     TicketCreate,
     TicketCreated,
     TicketDetail,
@@ -124,6 +134,65 @@ def _lock_ticket(session: Session, user: User, public_id: str) -> Ticket:
     if ticket is None:
         raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
     return ticket
+
+
+def _comment_response(comment: TicketComment, author_name: str) -> TicketCommentResponse:
+    return TicketCommentResponse(
+        id=comment.id,
+        author_id=comment.author_id,
+        author_name=author_name,
+        content=comment.content,
+        created_at=comment.created_at,
+    )
+
+
+def list_public_comments(
+    session: Session, user: User, public_id: str
+) -> list[TicketCommentResponse]:
+    # Preserve the visible ticket even when it has no public comments.
+    query = (
+        _visible_tickets(user)
+        .with_only_columns(TicketComment, User.name)
+        .select_from(Ticket)
+        .outerjoin(
+            TicketComment,
+            and_(
+                TicketComment.ticket_id == Ticket.id,
+                TicketComment.visibility == TicketCommentVisibility.PUBLIC,
+            ),
+        )
+        .outerjoin(User, User.id == TicketComment.author_id)
+        .where(Ticket.public_id == public_id)
+        .order_by(TicketComment.created_at, TicketComment.id)
+    )
+    rows = session.execute(query).all()
+    if not rows:
+        raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
+    return [
+        _comment_response(comment, author_name)
+        for comment, author_name in rows
+        if comment is not None
+    ]
+
+
+def create_public_comment(
+    session: Session, user: User, public_id: str, data: TicketCommentCreate
+) -> TicketCommentResponse:
+    ticket = _lock_ticket(session, user, public_id)
+    if ticket.status == TicketStatus.CLOSED:
+        raise TicketActionError(TicketErrorReason.CONFLICT, "Chamado fechado.")
+
+    comment = TicketComment(
+        ticket_id=ticket.id,
+        author_id=user.id,
+        content=data.content,
+        visibility=TicketCommentVisibility.PUBLIC,
+    )
+    session.add(comment)
+    session.flush()
+    result = _comment_response(comment, user.name)
+    session.commit()
+    return result
 
 
 def _save_changes(

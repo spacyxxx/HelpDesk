@@ -64,6 +64,22 @@ class StaffTicketDetail(TicketDetail):
     diagnosis: str | None
 
 
+class TicketCommentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    content: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
+        min_length=1, max_length=10_000, pattern=r"^[^\x00]+$"
+    )
+
+
+class TicketCommentResponse(BaseModel):
+    id: int
+    author_id: int
+    author_name: str
+    content: str
+    created_at: datetime
+
+
 class TicketFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

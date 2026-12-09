@@ -10,6 +10,8 @@ from ..models import Ticket, User, UserRole
 from ..schemas.ticket import (
     StaffTicketDetail,
     TicketAssignment,
+    TicketCommentCreate,
+    TicketCommentResponse,
     TicketCreate,
     TicketCreated,
     TicketDetail,
@@ -27,8 +29,10 @@ from ..services.tickets import (
     change_priority,
     change_status,
     claim_ticket,
+    create_public_comment,
     create_ticket,
     get_ticket,
+    list_public_comments,
     list_tickets,
     record_diagnosis,
 )
@@ -83,6 +87,20 @@ def read_ticket(public_id: PublicId, user: CurrentUser, session: DatabaseSession
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Chamado não encontrado.")
     return detail
+
+
+@router.get("/{public_id}/comments")
+def read_comments(
+    public_id: PublicId, user: CurrentUser, session: DatabaseSession
+) -> list[TicketCommentResponse]:
+    return list_public_comments(session, user, public_id)
+
+
+@router.post("/{public_id}/comments", status_code=status.HTTP_201_CREATED)
+def add_comment(
+    public_id: PublicId, data: TicketCommentCreate, user: CurrentUser, session: DatabaseSession
+) -> TicketCommentResponse:
+    return create_public_comment(session, user, public_id, data)
 
 
 @router.patch("/{public_id}/assignment")
