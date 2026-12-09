@@ -107,11 +107,13 @@ export function renderTicketActions(ticket, user, { request, dialog, signal, onS
           return;
         } finally {
           for (const control of controls) control.disabled = false;
+          if (!signal.aborted && document.activeElement === document.body) button.focus();
         }
       }
       const path = `/tickets/${encodeURIComponent(ticket.public_id)}/${action.endpoint}`;
       dialog.open({
         title: action.title,
+        trigger: button,
         description: action.description,
         fields,
         execute: (values, operationSignal) => action.data

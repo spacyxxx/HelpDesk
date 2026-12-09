@@ -34,7 +34,8 @@
   </main>
 
   <div id="workspace" class="workspace" hidden>
-    <aside class="sidebar">
+    <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>
+    <aside id="workspace-sidebar" class="sidebar">
       <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
       <p class="nav-label">Atendimento</p>
       <nav id="ticket-navigation" aria-label="Filas de chamados"></nav>
@@ -49,13 +50,17 @@
     </aside>
     <div class="content">
       <header class="topbar">
+        <button id="sidebar-toggle" class="mobile-toggle" type="button"
+                aria-label="Abrir menu" aria-controls="workspace-sidebar" aria-expanded="false">
+          <span aria-hidden="true">☰</span>
+        </button>
         <form id="global-search" class="global-search" role="search" aria-label="Busca global">
           <label class="visually-hidden" for="global-query">Buscar por título ou código</label>
           <input class="form-control" id="global-query" type="search" maxlength="100" placeholder="Buscar chamados">
           <button type="submit" aria-label="Buscar chamados">⌕</button>
         </form>
         <details class="profile">
-          <summary>
+          <summary id="profile-toggle">
             <span id="user-avatar" class="avatar" aria-hidden="true"></span>
             <span><strong id="user-name"></strong><small id="user-role"></small></span>
           </summary>
@@ -64,7 +69,7 @@
           </div>
         </details>
       </header>
-      <main class="welcome">
+      <main id="workspace-content" class="welcome" tabindex="-1">
         <div id="ticket-list-view">
           <header class="page-heading page-heading-actions">
             <div>
@@ -121,7 +126,7 @@
               </div>
             </div>
             <div class="ticket-footer">
-              <p id="ticket-message" role="status"></p>
+              <p id="ticket-message" role="status" tabindex="-1"></p>
               <button id="ticket-retry" class="btn btn-primary" type="button" hidden>
                 Tentar novamente
               </button>

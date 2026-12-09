@@ -214,15 +214,15 @@ export function createTicketList(request, onShowList, openDetail) {
     globalSearch.reset();
     applyFilters();
   });
-  retry.addEventListener('click', load);
-  previous.addEventListener('click', () => {
-    offset -= PAGE_SIZE;
+  function loadFromControl(change = 0) {
+    offset += change;
     load();
-  });
-  next.addEventListener('click', () => {
-    offset += PAGE_SIZE;
-    load();
-  });
+    message.focus();
+  }
+
+  retry.addEventListener('click', () => loadFromControl());
+  previous.addEventListener('click', () => loadFromControl(-PAGE_SIZE));
+  next.addEventListener('click', () => loadFromControl(PAGE_SIZE));
 
   return {
     start(role) {

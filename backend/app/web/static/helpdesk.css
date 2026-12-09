@@ -31,6 +31,18 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   outline-offset: 3px;
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 10;
+  top: 8px;
+  left: 10px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: white;
+  transform: translateY(calc(-100% - 12px));
+}
+.skip-link:focus { transform: none; }
+
 .brand {
   display: flex;
   align-items: center;
@@ -74,6 +86,7 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
 .intro { margin-bottom: 1.5rem; }
 
 .workspace {
+  position: relative;
   min-height: 100svh;
   display: grid;
   grid-template-columns: 238px minmax(0, 1fr);
@@ -84,9 +97,11 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   top: 0;
   align-self: start;
   min-height: 100svh;
+  max-height: 100svh;
   padding: 28px 17px 18px;
   background: var(--nav);
   color: white;
+  overflow-y: auto;
 }
 
 .sidebar .brand { margin: 0 9px 36px; }
@@ -117,6 +132,16 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
 }
 
 .global-search { position: relative; width: min(100%, 390px); min-width: 0; }
+.mobile-toggle {
+  display: none;
+  flex: 0 0 44px;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
 .global-search input { padding-left: 2.65rem; background: #f6f8fc; border-color: var(--line); }
 .global-search button {
   position: absolute;
@@ -306,6 +331,7 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
 .admin-name small, .role-label { color: var(--muted); font-size: 13px; }
 .operation-dialog {
   width: min(100% - 2rem, 550px);
+  max-height: calc(100dvh - 2rem);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -372,11 +398,32 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
 .fact-list dt { color: var(--muted); font-size: 13px; font-weight: 650; }
 .fact-list dd { margin: 0; font-size: 13px; text-align: right; }
 
-@media (max-width: 700px) {
+@media (max-width: 880px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { position: static; min-height: auto; padding: 1rem; }
+  .sidebar { display: none; }
+  .menu-open .sidebar {
+    display: block;
+    position: absolute;
+    z-index: 7;
+    inset: 68px 0 auto;
+    min-height: 0;
+    max-height: calc(100dvh - 68px);
+    padding: 1rem;
+    box-shadow: 0 14px 26px #17274455;
+  }
   .sidebar .brand { margin-bottom: 1rem; }
+  .mobile-toggle { display: inline-grid; }
+  .global-search { flex: 1; width: auto; }
+}
+
+@media (max-width: 700px) {
   .topbar { padding: 11px 13px; gap: 8px; }
+  .profile summary { min-width: 44px; justify-content: center; }
+  .profile summary > span:nth-child(2), .profile summary::after { display: none; }
+  .global-search .form-control { padding: .5rem 44px .5rem 9px; font-size: 16px; }
+  .global-search button { inset: 0 0 0 auto; width: 44px; }
+  .ticket-detail-link { min-height: 44px; }
+  .ticket-panel .btn, .actions .btn, .admin-row .btn { min-height: 44px; }
   .ticket-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ticket-table, .ticket-table tbody { display: block; }
   .ticket-table tr {
@@ -402,6 +449,9 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
     gap: 7px;
   }
   .admin-row .role-label { grid-column: 2; }
+  .detail-grid:has(.detail-actions-pane:not([hidden])) {
+    grid-template-areas: "controls" "main" "facts";
+  }
 }
 
 @media (max-width: 1050px) {
