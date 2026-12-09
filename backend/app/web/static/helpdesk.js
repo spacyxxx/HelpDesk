@@ -1,3 +1,6 @@
+import { createTicketList } from './tickets.js';
+import { createTicketPages } from './ticket-pages.js';
+
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');
 const errorMessage = document.querySelector('#login-error');
@@ -5,6 +8,9 @@ const submit = form.querySelector('button[type="submit"]');
 const workspace = document.querySelector('#workspace');
 const userName = document.querySelector('#user-name');
 const userRole = document.querySelector('#user-role');
+const userAvatar = document.querySelector('#user-avatar');
+const listView = document.querySelector('#ticket-list-view');
+let accessToken;
 const roleLabels = {
   admin: 'Administrador',
   technician: 'Técnico',
@@ -16,12 +22,58 @@ function showError(message) {
   errorMessage.hidden = false;
 }
 
-function showWorkspace(profile) {
+function closeWorkspace(message) {
+  accessToken = undefined;
+  ticketPages.stop();
+  ticketList.stop();
+  workspace.hidden = true;
+  userName.textContent = '';
+  userRole.textContent = '';
+  userAvatar.textContent = '';
+  document.querySelector('.profile').open = false;
+  login.hidden = false;
+  errorMessage.hidden = true;
+  if (message) {
+    showError(message);
+  }
+  document.querySelector('#email').focus();
+}
+
+async function request(path, options = {}) {
+  const headers = new Headers(options.headers);
+  headers.set('Authorization', `Bearer ${accessToken}`);
+  const response = await fetch(path, { ...options, headers, cache: 'no-store' });
+  if (response.status === 401 && !options.signal?.aborted) {
+    closeWorkspace('Sua sessão expirou. Entre novamente.');
+  }
+  return response;
+}
+
+const ticketPages = createTicketPages(request, () => ticketList.resume());
+const ticketList = createTicketList(request, () => {
+  ticketPages.hide();
+  listView.hidden = false;
+}, (publicId) => {
+  listView.hidden = true;
+  ticketPages.openDetail(publicId);
+});
+for (const button of document.querySelectorAll('[data-open-ticket]')) {
+  button.addEventListener('click', () => {
+    listView.hidden = true;
+    ticketPages.openForm();
+  });
+}
+
+function showWorkspace(profile, token) {
+  accessToken = token;
   userName.textContent = profile.name;
   userRole.textContent = roleLabels[profile.role] ?? '';
+  userAvatar.textContent = profile.name.trim().split(/\s+/).slice(0, 2)
+    .map((part) => [...part][0]).join('').toUpperCase();
   login.hidden = true;
   workspace.hidden = false;
-  document.querySelector('#inicio').focus();
+  ticketPages.start(profile);
+  ticketList.start(profile.role);
 }
 
 form.addEventListener('submit', async (event) => {
@@ -63,7 +115,7 @@ form.addEventListener('submit', async (event) => {
 
     const profile = await profileResponse.json();
     form.reset();
-    showWorkspace(profile);
+    showWorkspace(profile, token);
   } catch {
     showError('Não foi possível entrar agora. Tente novamente.');
   } finally {
@@ -72,12 +124,6 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-document.querySelector('#logout').addEventListener('click', () => {
-  workspace.hidden = true;
-  userName.textContent = '';
-  userRole.textContent = '';
-  login.hidden = false;
-  document.querySelector('#email').focus();
-});
+document.querySelector('#logout').addEventListener('click', () => closeWorkspace());
 
 submit.disabled = false;
