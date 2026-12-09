@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     postgres_password: SecretStr
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
+    jwt_secret: SecretStr = SecretStr("")
 
     @property
     def database_url(self) -> URL:
