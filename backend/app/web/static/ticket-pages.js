@@ -1,4 +1,5 @@
 import { ticketBadges } from './tickets.js';
+import { renderTicketActions } from './ticket-actions.js';
 
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -19,7 +20,7 @@ function fact(label, value) {
   return row;
 }
 
-export function createTicketPages(request, backToList) {
+export function createTicketPages(request, dialog, backToList) {
   const opening = document.querySelector('#ticket-opening');
   const openingTitle = document.querySelector('#opening-title');
   const form = document.querySelector('#ticket-opening-form');
@@ -129,7 +130,7 @@ export function createTicketPages(request, backToList) {
     detailContent.hidden = false;
   }
 
-  async function openDetail(publicId, created = false) {
+  async function openDetail(publicId, success = '') {
     detailTitle.textContent = 'Detalhes do chamado';
     detailContent.hidden = true;
     detailCode.textContent = '';
@@ -158,14 +159,25 @@ export function createTicketPages(request, backToList) {
       }
       const categoryName = categories.find(({ id }) => id === ticket.category_id)?.name ?? '—';
       renderDetail(ticket, categoryName);
-      detailMessage.hidden = !created;
+      renderTicketActions(ticket, profile, {
+        request,
+        dialog,
+        signal,
+        onSuccess: () => openDetail(publicId, 'Chamado atualizado com sucesso.'),
+        onError(message) {
+          detailMessage.hidden = false;
+          detailMessage.className = 'alert alert-danger';
+          detailMessage.textContent = message;
+        },
+      });
+      detailMessage.hidden = !success;
       detailMessage.className = 'alert alert-success';
-      detailMessage.textContent = 'Chamado aberto com sucesso.';
+      detailMessage.textContent = success;
     } catch {
       if (!signal.aborted) {
         detailMessage.className = 'alert alert-danger';
-        detailMessage.textContent = created
-          ? `Chamado ${publicId} aberto. Volte à lista para consultar os detalhes.`
+        detailMessage.textContent = success
+          ? `${success} Volte à lista para consultar os detalhes.`
           : 'Não foi possível carregar o chamado. Volte à lista e tente novamente.';
       }
     }
@@ -211,7 +223,7 @@ export function createTicketPages(request, backToList) {
       }
       const ticket = await response.json();
       if (!signal.aborted) {
-        openDetail(ticket.public_id, true);
+        openDetail(ticket.public_id, 'Chamado aberto com sucesso.');
       }
     } catch {
       if (!signal.aborted) {
