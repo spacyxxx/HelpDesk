@@ -38,16 +38,21 @@ export function createOperationDialog() {
   const cancel = document.querySelector('#dialog-cancel');
   let operation;
   let controller;
+  let trigger;
 
   function close() {
     controller?.abort();
+    const wasOpen = dialog.open;
     dialog.close();
     fields.replaceChildren();
     operation = undefined;
+    if (wasOpen && trigger?.isConnected) trigger.focus();
+    trigger = undefined;
   }
 
   function open(config) {
     close();
+    trigger = config.trigger ?? document.activeElement;
     operation = config;
     controller = new AbortController();
     title.textContent = config.title;

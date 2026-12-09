@@ -12,7 +12,51 @@ const userName = document.querySelector('#user-name');
 const userRole = document.querySelector('#user-role');
 const userAvatar = document.querySelector('#user-avatar');
 const listView = document.querySelector('#ticket-list-view');
+const sidebar = document.querySelector('#workspace-sidebar');
+const sidebarToggle = document.querySelector('#sidebar-toggle');
+const profileMenu = document.querySelector('.profile');
+const profileToggle = document.querySelector('#profile-toggle');
+const mobileNavigation = window.matchMedia('(max-width: 880px)');
 let accessToken;
+
+function setSidebarOpen(open) {
+  workspace.classList.toggle('menu-open', open);
+  sidebarToggle.setAttribute('aria-expanded', String(open));
+  sidebarToggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+}
+
+sidebarToggle.addEventListener('click', () => {
+  const open = !workspace.classList.contains('menu-open');
+  setSidebarOpen(open);
+  if (open) {
+    profileMenu.open = false;
+    sidebar.querySelector('#ticket-navigation button')?.focus();
+  }
+});
+sidebar.addEventListener('click', (event) => {
+  if (event.target.closest('button')) setSidebarOpen(false);
+});
+workspace.addEventListener('focusout', (event) => {
+  if (sidebar.contains(event.target) && event.relatedTarget && !sidebar.contains(event.relatedTarget)) {
+    setSidebarOpen(false);
+  }
+});
+workspace.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  if (profileMenu.open && profileMenu.contains(event.target)) {
+    profileMenu.open = false;
+    profileToggle.focus();
+  } else if (workspace.classList.contains('menu-open')) {
+    setSidebarOpen(false);
+    sidebarToggle.focus();
+  }
+});
+mobileNavigation.addEventListener('change', () => {
+  setSidebarOpen(false);
+  if (mobileNavigation.matches && sidebar.contains(document.activeElement)) {
+    sidebarToggle.focus();
+  }
+});
 
 function showError(message) {
   errorMessage.textContent = message;
@@ -29,7 +73,8 @@ function closeWorkspace(message) {
   userName.textContent = '';
   userRole.textContent = '';
   userAvatar.textContent = '';
-  document.querySelector('.profile').open = false;
+  profileMenu.open = false;
+  setSidebarOpen(false);
   login.hidden = false;
   errorMessage.hidden = true;
   if (message) {
@@ -81,6 +126,7 @@ function showWorkspace(profile, token) {
   userName.textContent = profile.name;
   userRole.textContent = roleLabels[profile.role] ?? '';
   userAvatar.textContent = initials(profile.name);
+  profileToggle.setAttribute('aria-label', `Menu da conta de ${profile.name} (${userRole.textContent})`);
   login.hidden = true;
   workspace.hidden = false;
   ticketPages.start(profile);
