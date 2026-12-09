@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .routers import auth, categories, tickets, users
 from .services.tickets import TicketActionError
@@ -11,6 +14,13 @@ app.include_router(auth.router)
 app.include_router(categories.router)
 app.include_router(tickets.router)
 app.include_router(users.router)
+frontend_directory = Path(__file__).with_name("web")
+app.mount("/static", StaticFiles(directory=frontend_directory / "static"), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def frontend() -> FileResponse:
+    return FileResponse(frontend_directory / "index.html")
 
 
 @app.exception_handler(RequestValidationError)

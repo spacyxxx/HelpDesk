@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HelpDesk</title>
+  <link rel="icon" href="/static/helpdesk.svg">
+  <link rel="stylesheet" href="/static/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/helpdesk.css">
+  <script src="/static/helpdesk.js" defer></script>
+</head>
+<body>
+  <main id="login" class="login-view">
+    <section class="login-credentials" aria-labelledby="login-title">
+      <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
+      <h1 id="login-title" tabindex="-1">Central de chamados</h1>
+      <p class="intro">Entre com sua conta para acessar a central de suporte de TI.</p>
+      <p id="login-error" class="alert alert-danger" role="alert" hidden></p>
+      <form id="login-form" method="post">
+        <div class="mb-3">
+          <label class="form-label" for="email">E-mail</label>
+          <input class="form-control" id="email" name="email" type="email"
+                 autocomplete="username" maxlength="254" required>
+        </div>
+        <div class="mb-4">
+          <label class="form-label" for="password">Senha</label>
+          <input class="form-control" id="password" name="password" type="password"
+                 autocomplete="current-password" maxlength="128" required>
+        </div>
+        <button class="btn btn-primary w-100" type="submit" disabled>Entrar no HelpDesk</button>
+      </form>
+      <noscript>Ative o JavaScript para entrar no HelpDesk.</noscript>
+    </section>
+  </main>
+
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar">
+      <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
+      <nav aria-label="Navegação principal">
+        <a class="nav-link" href="#inicio" aria-current="page">Início</a>
+      </nav>
+    </aside>
+    <div class="content">
+      <header class="topbar">
+        <div>
+          <strong id="user-name"></strong>
+          <span id="user-role"></span>
+        </div>
+        <button id="logout" class="btn btn-outline-secondary" type="button">Sair</button>
+      </header>
+      <main class="welcome">
+        <h1 id="inicio" tabindex="-1">Central de chamados</h1>
+        <p>Você entrou no HelpDesk.</p>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
