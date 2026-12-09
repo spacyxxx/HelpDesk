@@ -2,10 +2,14 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from .routers import auth, users
+from .routers import auth, categories, tickets, users
+from .services.tickets import TicketActionError
 
 app = FastAPI(title="HelpDesk")
+app.add_exception_handler(TicketActionError, tickets.ticket_action_error)
 app.include_router(auth.router)
+app.include_router(categories.router)
+app.include_router(tickets.router)
 app.include_router(users.router)
 
 

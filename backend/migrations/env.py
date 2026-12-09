@@ -1,10 +1,12 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
+
+import app.models  # Registers all model tables on Base.metadata.
 from app.core.config import get_settings
-from app.models import User
+from app.database.base import Base
 
 
-target_metadata = User.metadata
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

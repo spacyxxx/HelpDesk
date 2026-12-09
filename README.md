@@ -104,6 +104,17 @@ docker compose exec backend python -m app.manage_users update 1 --name "Ana Ribe
 
 Use o ID exibido pela listagem no lugar de `1`. Informe o nome, o e-mail e o perfil desejados ao atualizar. Na criação, o terminal pede uma senha de 6 a 30 caracteres e a confirmação sem eco. O banco guarda o hash Argon2id, e a saída exibe ID, nome, e-mail e perfil.
 
+### Criar o primeiro administrador
+
+Com o backend em execução e o `JWT_SECRET` configurado no `.env`, aplique a migração e cadastre a conta com o perfil `admin`:
+
+```powershell
+docker compose exec backend python -m alembic -c alembic.ini upgrade head
+docker compose exec backend python -m app.manage_users create --name "Administrador" --email admin@example.com --role admin
+```
+
+Substitua o e-mail do exemplo pelo que você vai usar. Digite e confirme a senha quando o terminal pedir. Depois, faça login pelo Swagger com essa conta e confirme que `GET /users` retorna HTTP 200.
+
 ## Testar o login pelo Swagger
 
 Em um ambiente novo, configure `JWT_SECRET` no `.env` com um segredo aleatório de pelo menos 32 bytes. Recrie o backend com `docker compose up -d --build --wait backend` para carregar a configuração.
@@ -119,3 +130,31 @@ Em um ambiente novo, configure `JWT_SECRET` no `.env` com um segredo aleatório 
 3. Execute **GET /users** para testar a permissão. Administradores recebem a lista com HTTP 200. Técnicos e funcionários recebem HTTP 403.
 
 Sem token válido, ambas as rotas retornam HTTP 401. O backend consulta o perfil atual no banco a cada requisição protegida.
+
+## Testar o ciclo de chamados no Swagger
+
+Faça login com o perfil correspondente e atualize o token em **Authorize** a cada troca de conta.
+
+| Perfil | Ações sobre chamados |
+| --- | --- |
+| Funcionário | Abre e acompanha os próprios chamados. Pode fechar ou reabrir um chamado próprio que esteja resolvido. |
+| Técnico | Vê os chamados abertos sem responsável e os atribuídos a si. Pode assumir um chamado disponível, registrar diagnóstico e atualizar o andamento dos que atende. |
+| Administrador | Vê todos os chamados, gerencia categorias, atribui ou reatribui atendimentos, altera prioridades e pode fechar ou reabrir chamados resolvidos. |
+
+1. Com um administrador, crie uma categoria usando `POST /categories` ou consulte uma existente em `GET /categories`.
+2. Como funcionário, use `POST /tickets` com `title`, `description` e `category_id`. Anote o `public_id` retornado.
+3. Como técnico, use `POST /tickets/{public_id}/claim` para iniciar o atendimento. Em `PATCH /tickets/{public_id}/status`, envie `{"status":"RESOLVED","solution":"Fila de impressão reiniciada"}`.
+4. Como solicitante, confira a solução usando `GET /tickets/{public_id}` e envie `{"status":"CLOSED"}` à rota de status para confirmar. O fechamento é definitivo.
+
+Na listagem, `queue=available` mostra os chamados disponíveis no seu recorte e `queue=mine` mostra os atribuídos à sua conta. Um código desconhecido ou fora da visibilidade do perfil retorna HTTP 404.
+
+## Rodar os testes automatizados
+
+Com o PostgreSQL local rodando e o `.env` configurado, execute na raiz do projeto:
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+.\venv\Scripts\python.exe -m pytest -q
+```
+
+A suíte usa o PostgreSQL configurado para criar um banco temporário, aplicar a migração e testar as rotas via HTTPX. Ao terminar, ela remove o banco temporário. O usuário configurado precisa de permissão para criar bancos na instância local.

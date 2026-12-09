@@ -1,0 +1,230 @@
+from datetime import UTC, datetime
+from enum import Enum, auto
+
+from sqlalchemy import ColumnElement, Select, and_, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, load_only
+
+from ..models import Ticket, TicketPriority, TicketStatus, User, UserRole
+from ..schemas.ticket import (
+    StaffTicketDetail,
+    TicketCreate,
+    TicketCreated,
+    TicketDetail,
+    TicketFilters,
+    TicketStatusChange,
+)
+from .categories import CategoryNotFound
+
+_TRANSITIONS = {
+    TicketStatus.OPEN: {TicketStatus.IN_PROGRESS},
+    TicketStatus.IN_PROGRESS: {
+        TicketStatus.WAITING_USER, TicketStatus.WAITING_THIRD_PARTY, TicketStatus.RESOLVED,
+    },
+    TicketStatus.WAITING_USER: {TicketStatus.IN_PROGRESS},
+    TicketStatus.WAITING_THIRD_PARTY: {TicketStatus.IN_PROGRESS},
+    TicketStatus.RESOLVED: {TicketStatus.CLOSED, TicketStatus.IN_PROGRESS},
+    TicketStatus.CLOSED: set(),
+}
+
+
+class TicketErrorReason(Enum):
+    NOT_FOUND = auto()
+    FORBIDDEN = auto()
+    CONFLICT = auto()
+    INVALID_TECHNICIAN = auto()
+
+
+class TicketActionError(Exception):
+    def __init__(self, reason: TicketErrorReason, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+def create_ticket(session: Session, data: TicketCreate, requester_id: int) -> TicketCreated:
+    ticket = Ticket(
+        **data.model_dump(),
+        requester_id=requester_id,
+        priority=TicketPriority.MEDIUM,
+    )
+    session.add(ticket)
+    try:
+        session.flush()
+        result = TicketCreated.model_validate(ticket)
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        if error.orig.diag.constraint_name == "tickets_category_id_fkey":
+            raise CategoryNotFound("Categoria não encontrada.") from error
+        raise
+    return result
+
+
+def _available_tickets() -> ColumnElement[bool]:
+    return and_(Ticket.assignee_id.is_(None), Ticket.status == TicketStatus.OPEN)
+
+
+def _visible_tickets(user: User) -> Select[tuple[Ticket]]:
+    query = select(Ticket)
+    if user.role == UserRole.ADMIN:
+        return query
+    if user.role == UserRole.TECHNICIAN:
+        return query.where(or_(Ticket.assignee_id == user.id, _available_tickets()))
+    return query.where(Ticket.requester_id == user.id)
+
+
+def list_tickets(session: Session, user: User, filters: TicketFilters) -> list[Ticket]:
+    query = _visible_tickets(user).options(
+        load_only(
+            Ticket.public_id, Ticket.title, Ticket.category_id, Ticket.priority,
+            Ticket.status, Ticket.created_at, Ticket.updated_at,
+        )
+    )
+    for column, value in (
+        (Ticket.status, filters.status),
+        (Ticket.priority, filters.priority),
+        (Ticket.category_id, filters.category_id),
+    ):
+        if value is not None:
+            query = query.where(column == value)
+    if filters.queue == "available":
+        query = query.where(_available_tickets())
+    elif filters.queue == "mine":
+        query = query.where(Ticket.assignee_id == user.id)
+    if filters.q is not None:
+        query = query.where(
+            or_(
+                Ticket.public_id.icontains(filters.q, autoescape=True),
+                Ticket.title.icontains(filters.q, autoescape=True),
+            )
+        )
+    query = query.order_by(Ticket.created_at.desc(), Ticket.id.desc())
+    return list(session.scalars(query.offset(filters.offset).limit(filters.limit)))
+
+
+def get_ticket(
+    session: Session, user: User, public_id: str
+) -> StaffTicketDetail | TicketDetail | None:
+    ticket = session.scalar(_visible_tickets(user).where(Ticket.public_id == public_id))
+    return _ticket_detail(ticket, user) if ticket is not None else None
+
+
+def _ticket_detail(ticket: Ticket, user: User) -> StaffTicketDetail | TicketDetail:
+    if user.role == UserRole.ADMIN or (
+        user.role == UserRole.TECHNICIAN and ticket.assignee_id == user.id
+    ):
+        return StaffTicketDetail.model_validate(ticket)
+    return TicketDetail.model_validate(ticket)
+
+
+def _lock_ticket(session: Session, user: User, public_id: str) -> Ticket:
+    ticket = session.scalar(
+        _visible_tickets(user).where(Ticket.public_id == public_id).with_for_update()
+    )
+    if ticket is None:
+        raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
+    return ticket
+
+
+def _save_changes(
+    session: Session, ticket: Ticket, user: User
+) -> StaffTicketDetail | TicketDetail:
+    session.flush()
+    result = _ticket_detail(ticket, user)
+    session.commit()
+    return result
+
+
+def _require_active_ticket(ticket: Ticket) -> None:
+    if ticket.status in {TicketStatus.RESOLVED, TicketStatus.CLOSED}:
+        raise TicketActionError(
+            TicketErrorReason.CONFLICT, "O chamado precisa estar em atendimento ou aberto."
+        )
+
+
+def assign_ticket(
+    session: Session, user: User, public_id: str, technician_id: int
+) -> StaffTicketDetail | TicketDetail:
+    ticket = _lock_ticket(session, user, public_id)
+    _require_active_ticket(ticket)
+    technician = session.scalar(
+        select(User.id)
+        .where(User.id == technician_id, User.role == UserRole.TECHNICIAN)
+        .with_for_update(read=True)
+    )
+    if technician is None:
+        raise TicketActionError(TicketErrorReason.INVALID_TECHNICIAN, "Técnico inválido.")
+    ticket.assignee_id = technician
+    return _save_changes(session, ticket, user)
+
+
+def claim_ticket(
+    session: Session, user: User, public_id: str
+) -> StaffTicketDetail | TicketDetail:
+    ticket = _lock_ticket(session, user, public_id)
+    if ticket.status != TicketStatus.OPEN or ticket.assignee_id is not None:
+        raise TicketActionError(TicketErrorReason.CONFLICT, "Chamado indisponível para aceite.")
+    ticket.assignee_id = user.id
+    _transition(ticket, TicketStatus.IN_PROGRESS)
+    return _save_changes(session, ticket, user)
+
+
+def change_priority(
+    session: Session, user: User, public_id: str, priority: TicketPriority
+) -> StaffTicketDetail | TicketDetail:
+    ticket = _lock_ticket(session, user, public_id)
+    if ticket.status == TicketStatus.CLOSED:
+        raise TicketActionError(TicketErrorReason.CONFLICT, "Chamado fechado.")
+    ticket.priority = priority
+    return _save_changes(session, ticket, user)
+
+
+def record_diagnosis(
+    session: Session, user: User, public_id: str, diagnosis: str
+) -> StaffTicketDetail | TicketDetail:
+    ticket = _lock_ticket(session, user, public_id)
+    _require_responsible_technician(ticket, user)
+    _require_active_ticket(ticket)
+    ticket.diagnosis = diagnosis
+    return _save_changes(session, ticket, user)
+
+
+def _require_responsible_technician(ticket: Ticket, user: User) -> None:
+    if user.role != UserRole.TECHNICIAN or ticket.assignee_id != user.id:
+        raise TicketActionError(
+            TicketErrorReason.FORBIDDEN, "Ação reservada ao técnico responsável."
+        )
+
+
+def change_status(
+    session: Session, user: User, public_id: str, change: TicketStatusChange
+) -> StaffTicketDetail | TicketDetail:
+    ticket = _lock_ticket(session, user, public_id)
+    target = change.status
+    if target == TicketStatus.CLOSED or (
+        ticket.status == TicketStatus.RESOLVED and target == TicketStatus.IN_PROGRESS
+    ):
+        if user.role != UserRole.ADMIN and ticket.requester_id != user.id:
+            raise TicketActionError(
+                TicketErrorReason.FORBIDDEN, "Ação reservada ao solicitante ou administrador."
+            )
+    else:
+        _require_responsible_technician(ticket, user)
+
+    if target not in _TRANSITIONS[ticket.status]:
+        raise TicketActionError(TicketErrorReason.CONFLICT, "Transição de status inválida.")
+    _transition(ticket, target, change.solution)
+    return _save_changes(session, ticket, user)
+
+
+def _transition(ticket: Ticket, target: TicketStatus, solution: str | None = None) -> None:
+    now = datetime.now(UTC)
+    if ticket.status == TicketStatus.OPEN and ticket.first_response_at is None:
+        ticket.first_response_at = now
+    if target == TicketStatus.RESOLVED:
+        ticket.solution = solution
+        ticket.resolved_at = now
+    elif ticket.status == TicketStatus.RESOLVED and target == TicketStatus.IN_PROGRESS:
+        ticket.solution = None
+        ticket.resolved_at = None
+    ticket.status = target
