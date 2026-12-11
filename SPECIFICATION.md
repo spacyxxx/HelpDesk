@@ -12,21 +12,11 @@ O sistema deve ser funcional, não apenas uma demonstração visual.
 
 ## 2. Stack tecnológica
 
-- Python.
-- FastAPI.
-- SQLAlchemy.
-- Pydantic.
-- PostgreSQL.
-- Alembic.
-- HTML5.
-- CSS3.
-- JavaScript.
-- Bootstrap.
-- Chart.js.
-- Docker e Docker Compose.
-- Git e GitHub.
-- Pytest e HTTPX.
-- JWT e controle de acesso baseado em papéis (RBAC).
+- **Backend:** Python, FastAPI, Pydantic, SQLAlchemy, Alembic
+- **Banco de dados:** PostgreSQL
+- **Frontend:** HTML5, CSS3, JavaScript, Bootstrap, Chart.js
+- **Segurança:** JWT e controle de acesso por papéis (RBAC)
+- **Qualidade e infra:** Pytest, HTTPX, Docker Compose
 
 Preserve a arquitetura e a separação de responsabilidades existentes.
 
