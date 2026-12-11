@@ -1,10 +1,20 @@
 import asyncio
+from datetime import datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
-from app.models import Category, Ticket, TicketPriority, TicketStatus, UserRole
+from app.models import (
+    Category,
+    Ticket,
+    TicketEvent,
+    TicketEventType,
+    TicketEventVisibility,
+    TicketPriority,
+    TicketStatus,
+    UserRole,
+)
 from app.schemas.user import UserCreate
 from app.services.auth import create_access_token
 from app.services.users import create_user
@@ -50,7 +60,7 @@ def ticket_path(test_db, category_id, accounts) -> str:
 
 
 async def test_assignment_priority_and_diagnosis(
-    client, authorization, accounts, ticket_path, second_technician, jwt_secret
+    client, authorization, accounts, test_db, ticket_path, second_technician, jwt_secret
 ) -> None:
     admin = authorization[UserRole.ADMIN]
     technician = authorization[UserRole.TECHNICIAN]
@@ -71,11 +81,17 @@ async def test_assignment_priority_and_diagnosis(
     assert response.json()["assignee_id"] == technician_id
     assert response.json()["status"] == "OPEN"
     assert response.json()["first_response_at"] is None
+    response = await client.patch(assignment, headers=admin, json={"technician_id": technician_id})
+    assert response.status_code == 200
 
     response = await client.patch(
         f"{ticket_path}/priority", headers=admin, json={"priority": "HIGH"}
     )
     assert response.status_code == 200 and response.json()["priority"] == "HIGH"
+    response = await client.patch(
+        f"{ticket_path}/priority", headers=admin, json={"priority": "HIGH"}
+    )
+    assert response.status_code == 200
     response = await client.patch(
         f"{ticket_path}/priority", headers=technician, json={"priority": "LOW"}
     )
@@ -100,6 +116,53 @@ async def test_assignment_priority_and_diagnosis(
     )
     assert response.status_code == 200
     assert response.json()["first_response_at"] is not None
+
+    with Session(test_db) as session:
+        events = _ticket_events(session, ticket_path)
+        assert [item.event_type for item in events] == [
+            TicketEventType.ASSIGNED,
+            TicketEventType.PRIORITY_CHANGED,
+            TicketEventType.DIAGNOSIS_CHANGED,
+            TicketEventType.REASSIGNED,
+            TicketEventType.STATUS_CHANGED,
+        ]
+        assigned, priority, diagnosis, reassigned, started = events
+        assert [item.author_id for item in events] == [
+            accounts[UserRole.ADMIN][0],
+            accounts[UserRole.ADMIN][0],
+            technician_id,
+            accounts[UserRole.ADMIN][0],
+            second_technician,
+        ]
+        assert [item.visibility for item in events] == [
+            TicketEventVisibility.INTERNAL,
+            TicketEventVisibility.PUBLIC,
+            TicketEventVisibility.INTERNAL,
+            TicketEventVisibility.INTERNAL,
+            TicketEventVisibility.PUBLIC,
+        ]
+        assert assigned.previous_values == {"assignee_id": None}
+        assert assigned.new_values == {"assignee_id": technician_id}
+        assert priority.previous_values == {"priority": "MEDIUM"}
+        assert priority.new_values == {"priority": "HIGH"}
+        assert diagnosis.previous_values == {"diagnosis": None}
+        assert diagnosis.new_values == {"diagnosis": "Causa"}
+        assert reassigned.previous_values == {"assignee_id": technician_id}
+        assert reassigned.new_values == {"assignee_id": second_technician}
+        assert started.previous_values == {"status": "OPEN", "first_response_at": None}
+        assert started.new_values["status"] == "IN_PROGRESS"
+        assert datetime.fromisoformat(started.new_values["first_response_at"]) == (
+            datetime.fromisoformat(response.json()["first_response_at"])
+        )
+
+
+def _ticket_events(session: Session, ticket_path: str) -> list[TicketEvent]:
+    return list(session.scalars(
+        select(TicketEvent)
+        .join(Ticket, Ticket.id == TicketEvent.ticket_id)
+        .where(Ticket.public_id == ticket_path.rsplit("/", 1)[-1])
+        .order_by(TicketEvent.id)
+    ))
 
 
 async def test_two_technicians_cannot_claim_same_ticket(
@@ -128,6 +191,17 @@ async def test_two_technicians_cannot_claim_same_ticket(
         assert ticket is not None
         assert ticket.assignee_id == winner.json()["assignee_id"]
         assert ticket.status == TicketStatus.IN_PROGRESS
+        assignment, started = _ticket_events(session, ticket_path)
+        assert assignment.event_type == TicketEventType.ASSIGNED
+        assert assignment.visibility == TicketEventVisibility.INTERNAL
+        assert assignment.author_id == ticket.assignee_id
+        assert assignment.new_values == {"assignee_id": ticket.assignee_id}
+        assert started.event_type == TicketEventType.STATUS_CHANGED
+        assert started.visibility == TicketEventVisibility.PUBLIC
+        assert started.author_id == ticket.assignee_id
+        assert started.new_values == {
+            "status": "IN_PROGRESS", "first_response_at": ticket.first_response_at.isoformat()
+        }
 
 
 @pytest.mark.parametrize(
@@ -135,7 +209,7 @@ async def test_two_technicians_cannot_claim_same_ticket(
     [(UserRole.EMPLOYEE, UserRole.ADMIN), (UserRole.ADMIN, UserRole.EMPLOYEE)],
 )
 async def test_wait_resume_resolve_reopen_and_close(
-    client, authorization, ticket_path, reopen_role, close_role
+    client, authorization, accounts, test_db, ticket_path, reopen_role, close_role
 ) -> None:
     technician = authorization[UserRole.TECHNICIAN]
     employee = authorization[UserRole.EMPLOYEE]
@@ -182,6 +256,62 @@ async def test_wait_resume_resolve_reopen_and_close(
         f"{ticket_path}/priority", headers=authorization[UserRole.ADMIN], json={"priority": "LOW"}
     )
     assert response.status_code == 409
+
+    with Session(test_db) as session:
+        events = _ticket_events(session, ticket_path)
+        assert [item.new_values["status"] for item in events[1:]] == [
+            "IN_PROGRESS", "WAITING_USER", "IN_PROGRESS", "WAITING_THIRD_PARTY",
+            "IN_PROGRESS", "RESOLVED", "IN_PROGRESS", "RESOLVED", "CLOSED",
+        ]
+        resolution, reopening, second_resolution, closure = events[-4:]
+        assert resolution.event_type == second_resolution.event_type == TicketEventType.RESOLVED
+        assert resolution.previous_values == {
+            "status": "IN_PROGRESS", "solution": None, "resolved_at": None
+        }
+        assert resolution.new_values["solution"] == "Reiniciei o serviço"
+        assert datetime.fromisoformat(resolution.new_values["resolved_at"]) == (
+            datetime.fromisoformat(resolved.json()["resolved_at"])
+        )
+        assert reopening.event_type == TicketEventType.REOPENED
+        assert reopening.author_id == accounts[reopen_role][0]
+        assert reopening.previous_values == resolution.new_values
+        assert reopening.new_values == resolution.previous_values
+        assert second_resolution.new_values["solution"] == closed.json()["solution"]
+        assert closure.author_id == accounts[close_role][0]
+        assert closure.previous_values == {"status": "RESOLVED"}
+        assert closure.new_values == {"status": "CLOSED"}
+
+
+async def test_rolls_back_ticket_and_events_when_transaction_fails(
+    client, authorization, test_db, category_id, ticket_path
+) -> None:
+    title = "Chamado revertido junto com auditoria"
+
+    def fail_after_event_insert(session: Session, flush_context) -> None:
+        if any(isinstance(item, TicketEvent) for item in session.new):
+            raise RuntimeError("Falha após inserir evento e antes do commit")
+
+    event.listen(Session, "after_flush", fail_after_event_insert)
+    try:
+        with pytest.raises(RuntimeError, match="Falha após inserir evento"):
+            await client.post(
+                "/tickets",
+                headers=authorization[UserRole.EMPLOYEE],
+                json={"title": title, "description": "Descrição", "category_id": category_id},
+            )
+        with pytest.raises(RuntimeError, match="Falha após inserir evento"):
+            await client.post(f"{ticket_path}/claim", headers=authorization[UserRole.TECHNICIAN])
+    finally:
+        event.remove(Session, "after_flush", fail_after_event_insert)
+
+    with Session(test_db) as session:
+        assert session.scalar(select(Ticket.id).where(Ticket.title == title)) is None
+        ticket = session.scalars(
+            select(Ticket).where(Ticket.public_id == ticket_path.rsplit("/", 1)[-1])
+        ).one()
+        assert ticket.status == TicketStatus.OPEN
+        assert ticket.assignee_id is None and ticket.first_response_at is None
+        assert _ticket_events(session, ticket_path) == []
 
 
 async def test_ticket_lifecycle_through_api(client, accounts, password, test_db, category_id) -> None:

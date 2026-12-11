@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Ticket, UserRole
+from app.models import Ticket, TicketEvent, TicketEventType, TicketEventVisibility, UserRole
 
 pytestmark = pytest.mark.anyio
 
@@ -52,6 +52,15 @@ async def test_employee_opens_ticket_and_preserves_category(
         assert ticket is not None
         assert ticket.requester_id == accounts[UserRole.EMPLOYEE][0]
         assert ticket.assignee_id is None
+        event = session.scalars(select(TicketEvent).where(TicketEvent.ticket_id == ticket.id)).one()
+        assert event.event_type == TicketEventType.CREATED
+        assert event.visibility == TicketEventVisibility.PUBLIC
+        assert event.author_id == ticket.requester_id
+        assert event.created_at >= ticket.created_at
+        assert event.previous_values is None
+        assert event.new_values == {
+            "category_id": ticket.category_id, "priority": "MEDIUM", "status": "OPEN"
+        }
 
     assert (await client.delete(f"/categories/{category_id}", headers=admin)).status_code == 409
 

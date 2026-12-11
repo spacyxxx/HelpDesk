@@ -9,11 +9,15 @@ from ..models import (
     Ticket,
     TicketComment,
     TicketCommentVisibility,
+    TicketEvent,
+    TicketEventType,
+    TicketEventVisibility,
     TicketPriority,
     TicketStatus,
     User,
     UserRole,
 )
+from ..models.ticket_event import TicketEventValues
 from ..schemas.ticket import (
     StaffTicketDetail,
     TicketCommentCreate,
@@ -35,6 +39,12 @@ _TRANSITIONS = {
     TicketStatus.WAITING_THIRD_PARTY: {TicketStatus.IN_PROGRESS},
     TicketStatus.RESOLVED: {TicketStatus.CLOSED, TicketStatus.IN_PROGRESS},
     TicketStatus.CLOSED: set(),
+}
+
+_INTERNAL_EVENT_TYPES = {
+    TicketEventType.ASSIGNED,
+    TicketEventType.REASSIGNED,
+    TicketEventType.DIAGNOSIS_CHANGED,
 }
 
 
@@ -60,6 +70,18 @@ def create_ticket(session: Session, data: TicketCreate, requester_id: int) -> Ti
     session.add(ticket)
     try:
         session.flush()
+        _record_event(
+            session,
+            ticket,
+            requester_id,
+            TicketEventType.CREATED,
+            previous=None,
+            current={
+                "category_id": ticket.category_id,
+                "priority": ticket.priority.value,
+                "status": ticket.status.value,
+            },
+        )
         result = TicketCreated.model_validate(ticket)
         session.commit()
     except IntegrityError as error:
@@ -247,6 +269,38 @@ def _save_changes(
     return result
 
 
+def _record_event(
+    session: Session,
+    ticket: Ticket,
+    author_id: int,
+    event_type: TicketEventType,
+    *,
+    previous: TicketEventValues | None,
+    current: TicketEventValues,
+) -> None:
+    if previous is not None:
+        current = {field: value for field, value in current.items() if previous[field] != value}
+        if not current:
+            return
+        previous = {field: previous[field] for field in current}
+
+    visibility = (
+        TicketEventVisibility.INTERNAL
+        if event_type in _INTERNAL_EVENT_TYPES
+        else TicketEventVisibility.PUBLIC
+    )
+    session.add(
+        TicketEvent(
+            ticket_id=ticket.id,
+            author_id=author_id,
+            event_type=event_type,
+            visibility=visibility,
+            previous_values=previous,
+            new_values=current,
+        )
+    )
+
+
 def _require_active_ticket(ticket: Ticket) -> None:
     if ticket.status in {TicketStatus.RESOLVED, TicketStatus.CLOSED}:
         raise TicketActionError(
@@ -266,8 +320,21 @@ def assign_ticket(
     )
     if technician is None:
         raise TicketActionError(TicketErrorReason.INVALID_TECHNICIAN, "Técnico inválido.")
-    ticket.assignee_id = technician
+    _set_assignee(session, ticket, user.id, technician)
     return _save_changes(session, ticket, user)
+
+
+def _set_assignee(session: Session, ticket: Ticket, author_id: int, assignee_id: int) -> None:
+    previous_assignee_id = ticket.assignee_id
+    ticket.assignee_id = assignee_id
+    _record_event(
+        session,
+        ticket,
+        author_id,
+        TicketEventType.ASSIGNED if previous_assignee_id is None else TicketEventType.REASSIGNED,
+        previous={"assignee_id": previous_assignee_id},
+        current={"assignee_id": assignee_id},
+    )
 
 
 def claim_ticket(
@@ -276,8 +343,8 @@ def claim_ticket(
     ticket = _lock_ticket(session, user, public_id)
     if ticket.status != TicketStatus.OPEN or ticket.assignee_id is not None:
         raise TicketActionError(TicketErrorReason.CONFLICT, "Chamado indisponível para aceite.")
-    ticket.assignee_id = user.id
-    _transition(ticket, TicketStatus.IN_PROGRESS)
+    _set_assignee(session, ticket, user.id, user.id)
+    _transition(session, ticket, user.id, TicketStatus.IN_PROGRESS)
     return _save_changes(session, ticket, user)
 
 
@@ -287,7 +354,16 @@ def change_priority(
     ticket = _lock_ticket(session, user, public_id)
     if ticket.status == TicketStatus.CLOSED:
         raise TicketActionError(TicketErrorReason.CONFLICT, "Chamado fechado.")
+    previous_priority = ticket.priority
     ticket.priority = priority
+    _record_event(
+        session,
+        ticket,
+        user.id,
+        TicketEventType.PRIORITY_CHANGED,
+        previous={"priority": previous_priority.value},
+        current={"priority": priority.value},
+    )
     return _save_changes(session, ticket, user)
 
 
@@ -297,7 +373,16 @@ def record_diagnosis(
     ticket = _lock_ticket(session, user, public_id)
     _require_responsible_technician(ticket, user)
     _require_active_ticket(ticket)
+    previous_diagnosis = ticket.diagnosis
     ticket.diagnosis = diagnosis
+    _record_event(
+        session,
+        ticket,
+        user.id,
+        TicketEventType.DIAGNOSIS_CHANGED,
+        previous={"diagnosis": previous_diagnosis},
+        current={"diagnosis": diagnosis},
+    )
     return _save_changes(session, ticket, user)
 
 
@@ -325,18 +410,42 @@ def change_status(
 
     if target not in _TRANSITIONS[ticket.status]:
         raise TicketActionError(TicketErrorReason.CONFLICT, "Transição de status inválida.")
-    _transition(ticket, target, change.solution)
+    _transition(session, ticket, user.id, target, change.solution)
     return _save_changes(session, ticket, user)
 
 
-def _transition(ticket: Ticket, target: TicketStatus, solution: str | None = None) -> None:
+def _status_values(ticket: Ticket) -> TicketEventValues:
+    return {
+        "status": ticket.status.value,
+        "first_response_at": (
+            ticket.first_response_at.isoformat() if ticket.first_response_at is not None else None
+        ),
+        "solution": ticket.solution,
+        "resolved_at": ticket.resolved_at.isoformat() if ticket.resolved_at is not None else None,
+    }
+
+
+def _transition(
+    session: Session,
+    ticket: Ticket,
+    author_id: int,
+    target: TicketStatus,
+    solution: str | None = None,
+) -> None:
+    previous = _status_values(ticket)
     now = datetime.now(UTC)
+    event_type = TicketEventType.STATUS_CHANGED
     if ticket.status == TicketStatus.OPEN and ticket.first_response_at is None:
         ticket.first_response_at = now
     if target == TicketStatus.RESOLVED:
         ticket.solution = solution
         ticket.resolved_at = now
+        event_type = TicketEventType.RESOLVED
     elif ticket.status == TicketStatus.RESOLVED and target == TicketStatus.IN_PROGRESS:
         ticket.solution = None
         ticket.resolved_at = None
+        event_type = TicketEventType.REOPENED
     ticket.status = target
+    _record_event(
+        session, ticket, author_id, event_type, previous=previous, current=_status_values(ticket)
+    )
