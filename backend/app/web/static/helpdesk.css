@@ -405,6 +405,29 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
 }
 .comment-form { border-top: 1px solid var(--line); }
 .comment-form select { max-width: 255px; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 15px;
+  border-bottom: 1px solid #e8eef5;
+}
+.timeline li:last-child { border-bottom: 0; }
+.event-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 3px;
+  color: #2b5da9;
+  background: #edf3fe;
+  border-radius: 8px;
+}
+.event-title { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.event-meta, .history-status { color: var(--muted); }
+.event-meta { font-size: 12px; }
+.event-text { margin: 3px 0 0; color: #3c4e68; }
 .form-stack { display: grid; gap: 15px; }
 .field { min-width: 0; }
 .field label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 650; }

@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from enum import Enum, auto
 
-from sqlalchemy import ColumnElement, Select, and_, false, or_, select, true
+from sqlalchemy import (
+    ColumnElement, Select, String, and_, case, cast, false, null, or_, select, true,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
 
@@ -26,6 +28,7 @@ from ..schemas.ticket import (
     TicketCreated,
     TicketDetail,
     TicketFilters,
+    TicketHistoryEntry,
     TicketStatusChange,
 )
 from .categories import CategoryNotFound
@@ -181,15 +184,20 @@ def list_public_comments(
     return _list_comments(session, user, public_id, TicketCommentVisibility.PUBLIC, true())
 
 
+def _internal_access(user: User) -> ColumnElement[bool]:
+    if user.role == UserRole.ADMIN:
+        return true()
+    if user.role == UserRole.TECHNICIAN:
+        return Ticket.assignee_id == user.id
+    return false()
+
+
 def list_internal_notes(
     session: Session, user: User, public_id: str
 ) -> list[TicketCommentResponse]:
-    allowed: ColumnElement[bool] = false()
-    if user.role == UserRole.ADMIN:
-        allowed = true()
-    elif user.role == UserRole.TECHNICIAN:
-        allowed = Ticket.assignee_id == user.id
-    return _list_comments(session, user, public_id, TicketCommentVisibility.INTERNAL, allowed)
+    return _list_comments(
+        session, user, public_id, TicketCommentVisibility.INTERNAL, _internal_access(user)
+    )
 
 
 def _list_comments(
@@ -223,6 +231,66 @@ def _list_comments(
         for comment, author_name, author_role, _ in rows
         if comment is not None
     ]
+
+
+def list_ticket_history(session: Session, user: User, public_id: str) -> list[TicketHistoryEntry]:
+    visible_ticket = (
+        _visible_tickets(user)
+        .with_only_columns(Ticket.id, _internal_access(user).label("can_view_internal"))
+        .where(Ticket.public_id == public_id)
+        .cte()
+    )
+    events = (
+        select(
+            TicketEvent.id.label("entry_id"),
+            cast(TicketEvent.event_type, String).label("event_type"),
+            TicketEvent.author_id,
+            TicketEvent.created_at,
+            (TicketEvent.visibility == TicketEventVisibility.INTERNAL).label("internal"),
+            TicketEvent.previous_values,
+            TicketEvent.new_values,
+            null().label("content"),
+        )
+        .select_from(visible_ticket)
+        .join(TicketEvent, TicketEvent.ticket_id == visible_ticket.c.id)
+        .where(
+            or_(visible_ticket.c.can_view_internal, TicketEvent.visibility == TicketEventVisibility.PUBLIC)
+        )
+    )
+    is_note = TicketComment.visibility == TicketCommentVisibility.INTERNAL
+    messages = (
+        select(
+            TicketComment.id,
+            case((is_note, "NOTE"), else_="COMMENT"),
+            TicketComment.author_id,
+            TicketComment.created_at,
+            is_note,
+            null(),
+            null(),
+            TicketComment.content,
+        )
+        .select_from(visible_ticket)
+        .join(TicketComment, TicketComment.ticket_id == visible_ticket.c.id)
+        .where(
+            or_(
+                visible_ticket.c.can_view_internal,
+                TicketComment.visibility == TicketCommentVisibility.PUBLIC,
+            )
+        )
+    )
+    history = events.union_all(messages).subquery()
+    # The outer join distinguishes a visible ticket with no entries from a hidden ticket.
+    query = (
+        select(history, User.name.label("author_name"))
+        .select_from(visible_ticket)
+        .outerjoin(history, true())
+        .outerjoin(User, User.id == history.c.author_id)
+        .order_by(history.c.created_at.desc(), history.c.entry_id.desc(), history.c.event_type)
+    )
+    rows = session.execute(query).mappings().all()
+    if not rows:
+        raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
+    return [TicketHistoryEntry.model_validate(row) for row in rows if row.entry_id is not None]
 
 
 def create_public_comment(

@@ -1,5 +1,5 @@
 const PAGE_SIZE = 20;
-const statusLabels = {
+export const statusLabels = {
   OPEN: 'Aberto',
   IN_PROGRESS: 'Em andamento',
   WAITING_USER: 'Aguardando usuário',

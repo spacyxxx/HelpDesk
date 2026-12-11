@@ -6,8 +6,8 @@
   <title>HelpDesk</title>
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css">
-  <script src="/static/helpdesk.js" type="module"></script>
+  <link rel="stylesheet" href="/static/helpdesk.css?v=history">
+  <script src="/static/helpdesk.js?v=history-2" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
@@ -239,6 +239,16 @@
                     </button>
                   </div>
                 </form>
+              </section>
+              <section class="pane" aria-labelledby="history-title">
+                <h2 class="pane-heading" id="history-title" tabindex="-1">Histórico do chamado</h2>
+                <ol id="history-entries" class="timeline" hidden></ol>
+                <p id="history-status" class="pane-body history-status" role="status" hidden></p>
+                <div class="pane-body" id="history-retry-panel" hidden>
+                  <button id="history-retry" class="btn btn-outline-secondary" type="button">
+                    Atualizar histórico
+                  </button>
+                </div>
               </section>
             </div>
             <section class="pane detail-side">

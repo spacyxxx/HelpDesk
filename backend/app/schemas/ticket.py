@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from ..models import TicketPriority, TicketStatus, UserRole
+from ..models import TicketEventType, TicketPriority, TicketStatus, UserRole
 
 
 class CategoryWrite(BaseModel):
@@ -79,6 +79,27 @@ class TicketCommentResponse(BaseModel):
     author_role: UserRole
     content: str
     created_at: datetime
+
+
+class TicketHistoryValues(BaseModel):
+    category_id: int | None = None
+    assignee_id: int | None = None
+    priority: TicketPriority | None = None
+    status: TicketStatus | None = None
+    first_response_at: datetime | None = None
+    resolved_at: datetime | None = None
+    diagnosis: str | None = None
+    solution: str | None = None
+
+
+class TicketHistoryEntry(BaseModel):
+    event_type: TicketEventType | Literal["COMMENT", "NOTE"]
+    author_name: str
+    created_at: datetime
+    internal: bool
+    previous_values: TicketHistoryValues | None
+    new_values: TicketHistoryValues | None
+    content: str | None
 
 
 class TicketFilters(BaseModel):

@@ -1,5 +1,5 @@
-import { createTicketList } from './tickets.js';
-import { createTicketPages } from './ticket-pages.js';
+import { createTicketList } from './tickets.js?v=history-2';
+import { createTicketPages } from './ticket-pages.js?v=history-2';
 import { createAdminPages, initials, roleLabels } from './admin.js';
 import { createOperationDialog } from './operation-dialog.js';
 
