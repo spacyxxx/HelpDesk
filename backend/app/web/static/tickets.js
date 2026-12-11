@@ -14,12 +14,12 @@ export const priorityLabels = {
   CRITICAL: 'Crítica',
 };
 const viewsByRole = {
-  employee: [{ title: 'Meus chamados', queue: '' }],
+  employee: [{ title: 'Meus chamados', queue: '', icon: 'inbox' }],
   technician: [
-    { title: 'Fila de atendimento', queue: 'available' },
-    { title: 'Atribuídos a mim', queue: 'mine' },
+    { title: 'Fila de atendimento', queue: 'available', icon: 'collection' },
+    { title: 'Atribuídos a mim', queue: 'mine', icon: 'inbox' },
   ],
-  admin: [{ title: 'Todos os chamados', queue: '' }],
+  admin: [{ title: 'Todos os chamados', queue: '', icon: 'collection' }],
 };
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 const descriptions = {
@@ -27,6 +27,7 @@ const descriptions = {
   'Fila de atendimento': 'Chamados abertos que ainda não têm um técnico responsável.',
   'Atribuídos a mim': 'Chamados sob sua responsabilidade, incluindo atendimentos concluídos.',
   'Todos os chamados': 'Consulte e acompanhe os chamados da central.',
+  'Buscar chamados': 'Consulte os chamados disponíveis e os atribuídos a você.',
 };
 
 function badge(value, labels) {
@@ -93,6 +94,7 @@ export function createTicketList(request, onShowList, openDetail) {
   let queue;
   let offset;
   let filters;
+  let views;
 
   for (const [name, labels] of Object.entries({ status: statusLabels, priority: priorityLabels })) {
     for (const [value, label] of Object.entries(labels)) {
@@ -170,8 +172,7 @@ export function createTicketList(request, onShowList, openDetail) {
     load();
   }
 
-  function selectView(view) {
-    onShowList();
+  function configureView(view) {
     queue = view.queue;
     title.textContent = view.title;
     description.textContent = descriptions[view.title];
@@ -182,9 +183,16 @@ export function createTicketList(request, onShowList, openDetail) {
         button.removeAttribute('aria-current');
       }
     }
-    title.focus();
     form.reset();
     globalSearch.reset();
+    offset = 0;
+    filters = new URLSearchParams();
+  }
+
+  function selectView(view) {
+    onShowList();
+    configureView(view);
+    title.focus();
     applyFilters();
   }
 
@@ -193,7 +201,14 @@ export function createTicketList(request, onShowList, openDetail) {
     button.type = 'button';
     button.className = className;
     button.dataset.queue = view.queue;
-    button.textContent = label;
+    if (className === 'nav-link') {
+      const icon = document.createElement('i');
+      icon.className = `bi bi-${view.icon}`;
+      icon.setAttribute('aria-hidden', 'true');
+      button.append(icon, ` ${label}`);
+    } else {
+      button.textContent = label;
+    }
     button.addEventListener('click', () => selectView(view));
     return button;
   }
@@ -226,13 +241,22 @@ export function createTicketList(request, onShowList, openDetail) {
 
   return {
     start(role) {
-      const views = viewsByRole[role];
+      views = viewsByRole[role];
       navigation.replaceChildren(...views.map((view) => viewButton(view, view.title, 'nav-link')));
       tabs.hidden = role !== 'technician';
       tabs.replaceChildren(...(tabs.hidden ? [] : views.map((view) =>
         viewButton(view, view.queue === 'available' ? 'Disponíveis' : view.title, 'queue-tab')
       )));
-      selectView(views[0]);
+      configureView(views[0]);
+    },
+    show(queueName) {
+      const view = views.find(({ queue }) => queue === queueName);
+      selectView(view ?? (queueName === 'all' && views.length > 1
+        ? { title: 'Buscar chamados', queue: '' }
+        : views[0]));
+    },
+    pause() {
+      controller?.abort();
     },
     resume() {
       onShowList();

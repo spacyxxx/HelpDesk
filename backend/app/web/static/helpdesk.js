@@ -1,7 +1,8 @@
-import { createTicketList } from './tickets.js?v=history-2';
-import { createTicketPages } from './ticket-pages.js?v=history-2';
+import { createTicketList } from './tickets.js?v=dashboard';
+import { createTicketPages } from './ticket-pages.js?v=dashboard';
 import { createAdminPages, initials, roleLabels } from './admin.js';
 import { createOperationDialog } from './operation-dialog.js';
+import { createDashboard } from './dashboard.js?v=dashboard-2';
 
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');
@@ -16,8 +17,11 @@ const sidebar = document.querySelector('#workspace-sidebar');
 const sidebarToggle = document.querySelector('#sidebar-toggle');
 const profileMenu = document.querySelector('.profile');
 const profileToggle = document.querySelector('#profile-toggle');
+const overviewNav = document.querySelector('#overview-nav');
+const reportsNav = document.querySelector('#reports-nav');
 const mobileNavigation = window.matchMedia('(max-width: 880px)');
 let accessToken;
+let detailOrigin;
 
 function setSidebarOpen(open) {
   workspace.classList.toggle('menu-open', open);
@@ -30,7 +34,7 @@ sidebarToggle.addEventListener('click', () => {
   setSidebarOpen(open);
   if (open) {
     profileMenu.open = false;
-    sidebar.querySelector('#ticket-navigation button')?.focus();
+    overviewNav.focus();
   }
 });
 sidebar.addEventListener('click', (event) => {
@@ -66,6 +70,7 @@ function showError(message) {
 function closeWorkspace(message) {
   accessToken = undefined;
   dialog.close();
+  dashboard.stop();
   adminPages.hide();
   ticketPages.stop();
   ticketList.stop();
@@ -97,28 +102,88 @@ const dialog = createOperationDialog();
 const adminPages = createAdminPages(request, dialog, () => ticketList.invalidateCategories(), () => {
   closeWorkspace('Seu cadastro foi atualizado. Entre novamente para continuar.');
 });
-const ticketPages = createTicketPages(request, dialog, () => ticketList.resume());
+const ticketPages = createTicketPages(request, dialog, () => {
+  if (detailOrigin === 'overview') showDashboard('overview');
+  else ticketList.resume();
+});
 const ticketList = createTicketList(request, () => {
+  hideDashboard();
   adminPages.hide();
   ticketPages.hide();
   listView.hidden = false;
 }, (publicId) => {
-  listView.hidden = true;
-  ticketPages.openDetail(publicId);
+  openDetail(publicId, 'list');
 });
+const dashboard = createDashboard(request, {
+  detail: (publicId) => openDetail(publicId, 'overview'),
+  open: openTicketForm,
+  tickets: () => ticketList.show(),
+  allTickets: () => ticketList.show('all'),
+  mine: () => ticketList.show('mine'),
+  users: () => showAdmin('users'),
+  categories: () => showAdmin('categories'),
+  reports: () => showDashboard('reports'),
+  unavailable() {
+    overviewNav.hidden = reportsNav.hidden = true;
+    ticketList.show();
+  },
+});
+
+function hideDashboard() {
+  dashboard.hide();
+  overviewNav.removeAttribute('aria-current');
+  reportsNav.removeAttribute('aria-current');
+}
+
+function hideTicketViews() {
+  listView.hidden = true;
+  ticketList.pause();
+  ticketPages.hide();
+}
+
+function showDashboard(page) {
+  hideTicketViews();
+  adminPages.hide();
+  hideDashboard();
+  document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
+  if (page === 'overview') {
+    overviewNav.setAttribute('aria-current', 'page');
+    dashboard.showOverview();
+  } else {
+    reportsNav.setAttribute('aria-current', 'page');
+    dashboard.showReports();
+  }
+}
+
+function showAdmin(section) {
+  hideDashboard();
+  hideTicketViews();
+  document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
+  adminPages.show(section);
+}
+
+function openDetail(publicId, origin) {
+  detailOrigin = origin;
+  hideDashboard();
+  hideTicketViews();
+  if (origin === 'overview') overviewNav.setAttribute('aria-current', 'page');
+  ticketPages.openDetail(publicId);
+}
+
+function openTicketForm() {
+  detailOrigin = 'list';
+  hideDashboard();
+  hideTicketViews();
+  ticketPages.openForm();
+}
+
+overviewNav.addEventListener('click', () => showDashboard('overview'));
+reportsNav.addEventListener('click', () => showDashboard('reports'));
 for (const button of document.querySelectorAll('[data-open-ticket]')) {
-  button.addEventListener('click', () => {
-    listView.hidden = true;
-    ticketPages.openForm();
-  });
+  button.addEventListener('click', openTicketForm);
 }
 for (const button of document.querySelectorAll('[data-admin]')) {
-  button.addEventListener('click', () => {
-    listView.hidden = true;
-    ticketPages.hide();
-    document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
-    adminPages.show(button.dataset.admin);
-  });
+  button.addEventListener('click', () => showAdmin(button.dataset.admin));
 }
 
 function showWorkspace(profile, token) {
@@ -132,6 +197,10 @@ function showWorkspace(profile, token) {
   ticketPages.start(profile);
   adminPages.start(profile);
   ticketList.start(profile.role);
+  dashboard.start(profile);
+  overviewNav.hidden = false;
+  reportsNav.hidden = profile.role !== 'admin';
+  showDashboard('overview');
 }
 
 form.addEventListener('submit', async (event) => {
