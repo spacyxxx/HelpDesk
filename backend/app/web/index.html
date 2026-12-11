@@ -6,8 +6,9 @@
   <title>HelpDesk</title>
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css?v=history">
-  <script src="/static/helpdesk.js?v=history-2" type="module"></script>
+  <link rel="stylesheet" href="/static/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/helpdesk.css?v=dashboard">
+  <script src="/static/helpdesk.js?v=dashboard-2" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
@@ -38,13 +39,15 @@
     <aside id="workspace-sidebar" class="sidebar">
       <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
       <p class="nav-label">Atendimento</p>
+      <button id="overview-nav" class="nav-link" type="button"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Visão geral</button>
       <nav id="ticket-navigation" aria-label="Filas de chamados"></nav>
-      <button class="nav-link" type="button" data-open-ticket hidden>＋ Abrir chamado</button>
+      <button class="nav-link" type="button" data-open-ticket hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> Abrir chamado</button>
+      <button id="reports-nav" class="nav-link" type="button" hidden><i class="bi bi-bar-chart" aria-hidden="true"></i> Relatórios</button>
       <div id="admin-navigation" hidden>
         <p class="nav-label">Administração</p>
         <nav aria-label="Administração">
-          <button class="nav-link" type="button" data-admin="users">Usuários</button>
-          <button class="nav-link" type="button" data-admin="categories">Categorias</button>
+          <button class="nav-link" type="button" data-admin="users"><i class="bi bi-people" aria-hidden="true"></i> Usuários</button>
+          <button class="nav-link" type="button" data-admin="categories"><i class="bi bi-tags" aria-hidden="true"></i> Categorias</button>
         </nav>
       </div>
     </aside>
@@ -70,6 +73,84 @@
         </details>
       </header>
       <main id="workspace-content" class="welcome" tabindex="-1">
+        <section id="overview-view" hidden>
+          <header class="page-heading page-heading-actions">
+            <div><h1 id="overview-title" tabindex="-1">Visão geral</h1><p id="overview-description"></p></div>
+            <button id="overview-action" class="btn btn-primary" type="button"></button>
+          </header>
+          <p id="overview-message" role="status" hidden></p>
+          <button id="overview-retry" class="btn btn-outline-secondary" type="button" hidden>Tentar novamente</button>
+          <div id="overview-metrics" class="metrics" hidden></div>
+          <div id="overview-panels" class="dashboard-grid" hidden>
+            <section class="pane">
+              <div class="pane-heading dashboard-panel-heading">
+                <h2>Chamados recentes</h2>
+                <button id="overview-all-tickets" class="btn btn-link" type="button">Ver todos <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+              </div>
+              <p id="overview-tickets-empty" class="pane-body" hidden>Nenhum chamado para exibir.</p>
+              <div id="overview-tickets-table" class="table-frame" hidden>
+                <table class="table ticket-table">
+                  <thead><tr><th scope="col">Chamado</th><th scope="col">Prioridade</th><th scope="col">Status</th><th scope="col">Responsável</th></tr></thead>
+                  <tbody id="overview-ticket-rows"></tbody>
+                </table>
+              </div>
+            </section>
+            <div class="dashboard-side">
+              <section class="pane">
+                <h2 class="pane-heading">Atividades recentes</h2>
+                <p id="overview-activity-empty" class="pane-body" hidden>Nenhuma atividade.</p>
+                <ol id="overview-activity" class="activity-list"></ol>
+                <details id="overview-more-activity" class="activity-more" hidden>
+                  <summary>Ver mais atividades</summary>
+                  <ol id="overview-activity-extra" class="activity-list" start="5"></ol>
+                </details>
+              </section>
+              <section class="pane">
+                <h2 class="pane-heading">Atalhos rápidos</h2>
+                <div id="overview-shortcuts" class="shortcut-list"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+        <section id="reports-view" hidden>
+          <header class="page-heading">
+            <h1 id="reports-title" tabindex="-1">Relatórios</h1>
+            <p>Métricas dos chamados criados no período selecionado.</p>
+          </header>
+          <form id="report-filters" class="pane report-filters" aria-label="Filtros de relatórios">
+            <div class="field">
+              <label for="report-period">Período de abertura</label>
+              <select id="report-period" name="period" class="form-select">
+                <option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option>
+                <option value="90">Últimos 90 dias</option><option value="all">Todo o período</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="report-category">Categoria</label>
+              <select id="report-category" name="category_id" class="form-select"><option value="">Todas as categorias</option></select>
+            </div>
+            <div class="field">
+              <label for="report-priority">Prioridade</label>
+              <select id="report-priority" name="priority" class="form-select"><option value="">Todas as prioridades</option></select>
+            </div>
+            <div class="field">
+              <label for="report-technician">Técnico</label>
+              <select id="report-technician" name="technician" class="form-select"><option value="">Todos os técnicos</option><option value="none">Sem responsável</option></select>
+            </div>
+            <button class="btn btn-primary" type="submit">Filtrar</button>
+          </form>
+          <p id="reports-message" role="status" hidden></p>
+          <button id="reports-retry" class="btn btn-outline-secondary" type="button" hidden>Tentar novamente</button>
+          <div id="report-metrics" class="metrics" hidden></div>
+          <div id="report-data" class="report-grid" hidden></div>
+          <section id="report-empty" class="pane" hidden>
+            <h2 class="pane-heading">Resultados</h2>
+            <div class="pane-body">
+              <p>Nenhum chamado neste recorte.</p>
+              <button id="clear-report-filters" class="btn btn-outline-secondary" type="button">Limpar filtros</button>
+            </div>
+          </section>
+        </section>
         <div id="ticket-list-view">
           <header class="page-heading page-heading-actions">
             <div>

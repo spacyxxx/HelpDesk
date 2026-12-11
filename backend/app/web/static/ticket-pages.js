@@ -1,7 +1,7 @@
-import { ticketBadges } from './tickets.js?v=history-2';
-import { renderTicketActions } from './ticket-actions.js?v=history-2';
+import { ticketBadges } from './tickets.js?v=dashboard';
+import { renderTicketActions } from './ticket-actions.js?v=dashboard';
 import { createTicketDiscussion } from './ticket-discussion.js?v=history';
-import { createTicketHistory } from './ticket-history.js?v=history-2';
+import { createTicketHistory } from './ticket-history.js?v=dashboard';
 
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',

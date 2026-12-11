@@ -1,6 +1,6 @@
-import { priorityLabels, statusLabels } from './tickets.js?v=history-2';
+import { priorityLabels, statusLabels } from './tickets.js?v=dashboard';
 
-const eventTitles = {
+export const eventTitles = {
   CREATED: 'Chamado aberto',
   ASSIGNED: 'Chamado atribuído',
   REASSIGNED: 'Chamado reatribuído',

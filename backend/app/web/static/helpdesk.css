@@ -120,6 +120,7 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
 
 .sidebar .nav-link:hover { background: #243a5a; }
 .sidebar .nav-link[aria-current] { background: #254b83; color: white; font-weight: 680; }
+.sidebar .nav-link .bi { margin-inline-end: 7px; }
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -405,6 +406,115 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
 }
 .comment-form { border-top: 1px solid var(--line); }
 .comment-form select { max-width: 255px; }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 18px;
+}
+#report-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.metric {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.metric > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.metric-label { color: var(--muted); font-size: 13px; font-weight: 650; }
+.metric strong { font-size: 29px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.metric small { color: var(--muted); font-size: 12px; line-height: 1.25; }
+.tile-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 37px;
+  width: 37px;
+  height: 37px;
+  border-radius: 9px;
+  color: #2054b4;
+  background: #eaf1fe;
+}
+.tile-amber { background: #fdf2df; color: #8a4e05; }
+.tile-green { background: #e5f5ed; color: #156247; }
+.tile-slate { background: #eaf0f7; color: #435c7d; }
+.tile-rose { background: #fae9e9; color: #9b2532; }
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(255px, 1fr);
+  gap: 17px;
+  align-items: start;
+}
+.dashboard-side { display: grid; gap: 15px; min-width: 0; }
+.dashboard-panel-heading { justify-content: space-between; gap: 8px; }
+.dashboard-panel-heading h2 { margin: 0; font: inherit; }
+.dashboard-panel-heading .btn { text-decoration: none; white-space: nowrap; }
+#overview-action, #report-filters button { font-weight: 670; }
+#overview-tickets-table .ticket-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 25px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 650;
+}
+#overview-tickets-table .ticket-badge::before {
+  content: '';
+  flex: 0 0 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#overview-tickets-table [data-value="IN_PROGRESS"] { background: #e0f0fd; color: #175274; }
+#overview-tickets-table [data-value="MEDIUM"] { background: #eaf1fa; color: #345785; }
+#overview-tickets-table [data-value="HIGH"] { background: #ffedda; color: #874209; }
+#overview-tickets-table [data-value="LOW"] { background: #eef2f7; color: #3c506d; }
+#overview-tickets-table [data-value="WAITING_THIRD_PARTY"] { background: #f8ede2; color: #804513; }
+.activity-list { list-style: none; margin: 0; padding: 0; }
+.activity-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 15px;
+  border-bottom: 1px solid #e8eef5;
+}
+.activity-list li:last-child { border-bottom: 0; }
+.activity-link, .shortcut-list button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.activity-link { display: grid; }
+.activity-link:hover .event-title { text-decoration: underline; }
+.activity-more { border-top: 1px solid var(--line); }
+.activity-more summary, .report-table summary { padding: 10px 15px; color: var(--blue); cursor: pointer; }
+.shortcut-list { display: grid; padding: 6px 10px; }
+.shortcut-list button { display: flex; align-items: center; gap: 9px; padding: 5px 6px; font-weight: 650; }
+.shortcut-list button:hover { color: var(--blue-dark); background: #f2f6fd; }
+.shortcut-list button > i { margin-left: auto; }
+.shortcut-list .tile-icon { width: 29px; height: 29px; flex-basis: 29px; }
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+.report-filters button { min-height: 44px; }
+.report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.report-table { overflow-wrap: anywhere; }
+.report-table summary { padding: 0 0 10px; }
+.report-table .table { margin: 0; }
+.report-table :is(td, th):last-child { text-align: right; }
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li {
   display: grid;
@@ -488,6 +598,14 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   .global-search button { inset: 0 0 0 auto; width: 44px; }
   .ticket-detail-link { min-height: 44px; }
   .ticket-panel .btn, .actions .btn, .admin-row .btn { min-height: 44px; }
+  .welcome:has(#overview-view:not([hidden]), #reports-view:not([hidden])) { padding: 21px 15px 30px; }
+  :is(#overview-view, #reports-view) .page-heading p { font-size: 14px; }
+  .dashboard-side, .report-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .metrics, #report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .report-filters { grid-template-columns: minmax(0, 1fr); }
+  .metric { gap: 8px; padding: 10px; }
+  .metric strong { font-size: 23px; }
+  .metric .tile-icon { width: 29px; height: 29px; flex-basis: 29px; }
   .ticket-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ticket-table, .ticket-table tbody { display: block; }
   .ticket-table tr {
@@ -523,4 +641,16 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   .form-layout, .detail-grid { grid-template-columns: minmax(0, 1fr); }
   .detail-grid { grid-template-areas: "main" "controls" "facts"; grid-template-rows: auto; }
   .detail-grid:not(:has(.detail-actions-pane:not([hidden]))) { grid-template-areas: "main" "facts"; }
+}
+
+@media (min-width: 701px) and (max-width: 960px) {
+  .dashboard-side { grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr); }
+}
+
+@media (max-width: 960px) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 360px) {
+  .metric .tile-icon { display: none; }
 }
