@@ -36,7 +36,7 @@ function makeEntry(message, formatDate) {
   return item;
 }
 
-export function createTicketDiscussion(request, formatDate) {
+export function createTicketDiscussion(request, formatDate, onPublished) {
   const entries = document.querySelector('#discussion-entries');
   const status = document.querySelector('#discussion-status');
   const retryPanel = document.querySelector('#discussion-retry-panel');
@@ -148,6 +148,7 @@ export function createTicketDiscussion(request, formatDate) {
       render();
       content.value = '';
       showStatus(internal ? 'Nota interna publicada.' : 'Comentário publicado.');
+      onPublished();
       if (document.activeElement === document.body || form.contains(document.activeElement)) {
         content.focus();
       }

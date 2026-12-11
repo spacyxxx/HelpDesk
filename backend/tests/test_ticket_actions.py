@@ -313,6 +313,9 @@ async def test_rolls_back_ticket_and_events_when_transaction_fails(
         assert ticket.assignee_id is None and ticket.first_response_at is None
         assert _ticket_events(session, ticket_path) == []
 
+    history = await client.get(f"{ticket_path}/history", headers=authorization[UserRole.ADMIN])
+    assert history.status_code == 200 and history.json() == []
+
 
 async def test_ticket_lifecycle_through_api(client, accounts, password, test_db, category_id) -> None:
     other_email = "lifecycle-other@example.com"
@@ -362,3 +365,11 @@ async def test_ticket_lifecycle_through_api(client, accounts, password, test_db,
     assert detail.status_code == 200
     assert detail.json()["status"] == "CLOSED"
     assert detail.json()["solution"] == "Fila reiniciada"
+
+    history = await client.get(f"{path}/history", headers=requester)
+    assert history.status_code == 200
+    assert [entry["event_type"] for entry in history.json()] == [
+        "STATUS_CHANGED", "RESOLVED", "STATUS_CHANGED", "CREATED",
+    ]
+    assert history.json()[0]["new_values"] == {"status": "CLOSED"}
+    assert history.json()[1]["new_values"]["solution"] == "Fila reiniciada"

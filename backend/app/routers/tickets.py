@@ -17,6 +17,7 @@ from ..schemas.ticket import (
     TicketDetail,
     TicketDiagnosis,
     TicketFilters,
+    TicketHistoryEntry,
     TicketListItem,
     TicketPriorityChange,
     TicketStatusChange,
@@ -35,6 +36,7 @@ from ..services.tickets import (
     get_ticket,
     list_internal_notes,
     list_public_comments,
+    list_ticket_history,
     list_tickets,
     record_diagnosis,
 )
@@ -89,6 +91,13 @@ def read_ticket(public_id: PublicId, user: CurrentUser, session: DatabaseSession
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Chamado não encontrado.")
     return detail
+
+
+@router.get("/{public_id}/history", response_model_exclude_unset=True)
+def read_history(
+    public_id: PublicId, user: CurrentUser, session: DatabaseSession
+) -> list[TicketHistoryEntry]:
+    return list_ticket_history(session, user, public_id)
 
 
 @router.get("/{public_id}/comments")
