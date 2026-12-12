@@ -1,8 +1,9 @@
 import { createTicketList } from './tickets.js?v=sla';
-import { createTicketPages } from './ticket-pages.js?v=sla';
+import { createTicketPages } from './ticket-pages.js?v=sla-badges';
 import { createAdminPages, initials, roleLabels } from './admin.js';
 import { createOperationDialog } from './operation-dialog.js';
-import { createDashboard } from './dashboard.js?v=login-prazos';
+import { createDashboard } from './dashboard.js?v=reports';
+import { createNotifications } from './notifications.js';
 
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');
@@ -21,6 +22,7 @@ const profileMenu = document.querySelector('.profile');
 const profileToggle = document.querySelector('#profile-toggle');
 const overviewNav = document.querySelector('#overview-nav');
 const reportsNav = document.querySelector('#reports-nav');
+const notificationsNav = document.querySelector('#notifications-nav');
 const mobileNavigation = window.matchMedia('(max-width: 880px)');
 let accessToken;
 let detailOrigin;
@@ -80,6 +82,7 @@ function closeWorkspace(message) {
   accessToken = undefined;
   dialog.close();
   dashboard.stop();
+  notifications.stop();
   adminPages.hide();
   ticketPages.stop();
   ticketList.stop();
@@ -108,15 +111,17 @@ async function request(path, options = {}) {
 }
 
 const dialog = createOperationDialog();
+const notifications = createNotifications(request, (id) => openDetail(id, 'notifications'));
 const adminPages = createAdminPages(request, dialog, () => ticketList.invalidateCategories(), () => {
   closeWorkspace('Seu cadastro foi atualizado. Entre novamente para continuar.');
 });
 const ticketPages = createTicketPages(request, dialog, () => {
   if (detailOrigin === 'overview') showDashboard('overview');
+  else if (detailOrigin === 'notifications') showNotifications();
   else ticketList.resume();
 });
 const ticketList = createTicketList(request, () => {
-  hideDashboard();
+  hideDashboardAndNotifications();
   adminPages.hide();
   ticketPages.hide();
   listView.hidden = false;
@@ -138,8 +143,10 @@ const dashboard = createDashboard(request, {
   },
 });
 
-function hideDashboard() {
+function hideDashboardAndNotifications() {
   dashboard.hide();
+  notifications.hide();
+  notificationsNav.removeAttribute('aria-current');
   overviewNav.removeAttribute('aria-current');
   reportsNav.removeAttribute('aria-current');
 }
@@ -153,7 +160,7 @@ function hideTicketViews() {
 function showDashboard(page) {
   hideTicketViews();
   adminPages.hide();
-  hideDashboard();
+  hideDashboardAndNotifications();
   document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
   if (page === 'overview') {
     overviewNav.setAttribute('aria-current', 'page');
@@ -164,8 +171,18 @@ function showDashboard(page) {
   }
 }
 
+function showNotifications() {
+  profileMenu.open = false;
+  hideDashboardAndNotifications();
+  hideTicketViews();
+  adminPages.hide();
+  document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
+  notificationsNav.setAttribute('aria-current', 'page');
+  notifications.show();
+}
+
 function showAdmin(section) {
-  hideDashboard();
+  hideDashboardAndNotifications();
   hideTicketViews();
   document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
   adminPages.show(section);
@@ -173,20 +190,26 @@ function showAdmin(section) {
 
 function openDetail(publicId, origin) {
   detailOrigin = origin;
-  hideDashboard();
+  hideDashboardAndNotifications();
   hideTicketViews();
   if (origin === 'overview') overviewNav.setAttribute('aria-current', 'page');
+  if (origin === 'notifications') notificationsNav.setAttribute('aria-current', 'page');
+  document.querySelector('#ticket-detail [data-back-to-tickets]').textContent =
+    origin === 'notifications' ? '← Voltar às notificações' : '← Voltar à lista';
   ticketPages.openDetail(publicId);
 }
 
 function openTicketForm() {
   detailOrigin = 'list';
-  hideDashboard();
+  document.querySelector('#ticket-detail [data-back-to-tickets]').textContent = '← Voltar à lista';
+  hideDashboardAndNotifications();
   hideTicketViews();
   ticketPages.openForm();
 }
 
 overviewNav.addEventListener('click', () => showDashboard('overview'));
+notificationsNav.addEventListener('click', showNotifications);
+document.querySelector('#notification-bell').addEventListener('click', showNotifications);
 reportsNav.addEventListener('click', () => showDashboard('reports'));
 for (const button of document.querySelectorAll('[data-open-ticket]')) {
   button.addEventListener('click', openTicketForm);
@@ -207,6 +230,7 @@ function showWorkspace(profile, token) {
   adminPages.start(profile);
   ticketList.start(profile.role);
   dashboard.start(profile);
+  notifications.start();
   overviewNav.hidden = false;
   reportsNav.hidden = profile.role !== 'admin';
   showDashboard('overview');

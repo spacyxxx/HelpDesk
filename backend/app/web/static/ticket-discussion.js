@@ -69,6 +69,10 @@ export function createTicketDiscussion(request, formatDate, onPublished) {
       || left.id - right.id);
     entries.replaceChildren(...messages.map((message) => makeEntry(message, formatDate)));
     entries.hidden = !messages.length;
+    // Keep the start of the newest message visible even when it fills the panel.
+    if (entries.lastElementChild) {
+      entries.scrollTop = entries.scrollHeight - entries.lastElementChild.offsetHeight;
+    }
   }
 
   async function fetchEntries(path, signal) {

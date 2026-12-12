@@ -7,8 +7,8 @@
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css?v=login-prazos">
-  <script src="/static/helpdesk.js?v=login-prazos" type="module"></script>
+  <link rel="stylesheet" href="/static/helpdesk.css?v=reports">
+  <script src="/static/helpdesk.js?v=reports" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
@@ -70,6 +70,8 @@
           <button class="nav-link" type="button" data-admin="categories"><i class="bi bi-tags" aria-hidden="true"></i> Categorias</button>
         </nav>
       </div>
+      <p class="nav-label">Suporte</p>
+      <button id="notifications-nav" class="nav-link" type="button"><i class="bi bi-bell" aria-hidden="true"></i> Notificações</button>
     </aside>
     <div class="content">
       <header class="topbar">
@@ -82,6 +84,10 @@
           <input class="form-control" id="global-query" type="search" maxlength="100" placeholder="Buscar chamados">
           <button type="submit" aria-label="Buscar chamados">⌕</button>
         </form>
+        <button id="notification-bell" type="button" aria-label="Notificações">
+          <i class="bi bi-bell" aria-hidden="true"></i>
+          <span class="bell-count" aria-hidden="true" hidden></span>
+        </button>
         <details class="profile">
           <summary id="profile-toggle">
             <span id="user-avatar" class="avatar" aria-hidden="true"></span>
@@ -93,6 +99,37 @@
         </details>
       </header>
       <main id="workspace-content" class="welcome" tabindex="-1">
+        <section id="notifications-view" hidden>
+          <header class="page-heading page-heading-actions">
+            <div>
+              <h1 tabindex="-1">Notificações</h1>
+              <p id="notification-summary" role="status"></p>
+            </div>
+            <button id="read-all" class="btn btn-secondary" type="button" hidden>Marcar todas como lidas</button>
+          </header>
+          <p id="notification-error" role="alert" hidden></p>
+          <button id="notification-retry" class="btn btn-secondary" type="button" hidden>Tentar novamente</button>
+          <section class="pane" hidden>
+            <h2 class="pane-heading">Histórico de avisos</h2>
+            <div id="notifications-empty" hidden>
+              <span class="tile-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
+              <strong>Nenhum aviso</strong>
+              <p>Os avisos destinados à sua conta serão exibidos aqui.</p>
+            </div>
+            <ul class="notice-list"></ul>
+            <template id="notice-template">
+              <li>
+                <span class="tile-icon"><i class="bi" aria-hidden="true"></i></span>
+                <div>
+                  <strong></strong>
+                  <p><button type="button" class="notice-ticket"></button></p>
+                  <small class="notice-meta"><time></time><span class="notice-status"></span></small>
+                </div>
+                <button type="button" class="btn btn-secondary">Marcar como lida</button>
+              </li>
+            </template>
+          </section>
+        </section>
         <section id="overview-view" hidden>
           <header class="page-heading page-heading-actions">
             <div><h1 id="overview-title" tabindex="-1">Visão geral</h1><p id="overview-description"></p></div>
@@ -188,14 +225,6 @@
               <strong>Nenhum chamado neste recorte</strong>
               <p>Altere o período ou os filtros para consultar outros chamados.</p>
               <button id="clear-report-filters" class="btn btn-outline-secondary" type="button">Limpar filtros</button>
-            </div>
-          </section>
-          <section id="report-policy" class="pane" hidden>
-            <h2 class="pane-heading">Prazos de SLA</h2>
-            <div class="pane-body">
-              <dl class="policy-list"></dl>
-              <p>Os prazos contam em horas corridas desde a abertura, inclusive durante as esperas.
-                Reabrir o chamado mantém a data inicial. A prioridade atual define os dois prazos.</p>
             </div>
           </section>
         </section>
@@ -339,7 +368,33 @@
                 <h2 class="pane-heading">Diagnóstico</h2>
                 <p id="detail-diagnosis" class="pane-body prose"></p>
               </section>
-              <section class="pane" aria-labelledby="discussion-title">
+              <section class="pane history-pane" aria-labelledby="history-title">
+                <h2 class="pane-heading" id="history-title">
+                  <button id="history-toggle" type="button" aria-controls="history-body" aria-expanded="true">
+                    Histórico do chamado
+                    <i class="bi bi-chevron-up" aria-hidden="true"></i>
+                  </button>
+                </h2>
+                <div id="history-body">
+                  <ol id="history-entries" class="timeline" hidden></ol>
+                  <p id="history-status" class="pane-body history-status" role="status" hidden></p>
+                  <div class="pane-body" id="history-retry-panel" hidden>
+                    <button id="history-retry" class="btn btn-outline-secondary" type="button">
+                      Atualizar histórico
+                    </button>
+                  </div>
+                  <nav id="history-pagination" aria-label="Páginas do histórico" hidden>
+                    <button id="history-previous" type="button">
+                      <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                    </button>
+                    <span id="history-range" role="status"></span>
+                    <button id="history-next" type="button">
+                      Próxima <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </button>
+                  </nav>
+                </div>
+              </section>
+              <section class="pane discussion-pane" aria-labelledby="discussion-title">
                 <h2 class="pane-heading" id="discussion-title">Comentários</h2>
                 <ol id="discussion-entries" class="comments" hidden></ol>
                 <p id="discussion-status" class="pane-body discussion-status" role="status" tabindex="-1" hidden></p>
@@ -358,7 +413,7 @@
                   </div>
                   <div class="field">
                     <label for="discussion-content">Mensagem</label>
-                    <textarea class="form-control" id="discussion-content" rows="4"
+                    <textarea class="form-control" id="discussion-content" rows="3"
                               maxlength="10000" required></textarea>
                   </div>
                   <p id="discussion-error" class="form-error" role="alert" hidden></p>
@@ -369,27 +424,20 @@
                   </div>
                 </form>
               </section>
-              <section class="pane" aria-labelledby="history-title">
-                <h2 class="pane-heading" id="history-title" tabindex="-1">Histórico do chamado</h2>
-                <ol id="history-entries" class="timeline" hidden></ol>
-                <p id="history-status" class="pane-body history-status" role="status" hidden></p>
-                <div class="pane-body" id="history-retry-panel" hidden>
-                  <button id="history-retry" class="btn btn-outline-secondary" type="button">
-                    Atualizar histórico
-                  </button>
-                </div>
-              </section>
             </div>
             <div class="detail-side">
               <section class="pane">
                 <h2 class="pane-heading">Dados do chamado</h2>
                 <dl class="pane-body fact-list" id="detail-facts"></dl>
               </section>
-              <section class="pane" id="detail-sla" aria-labelledby="sla-title" hidden>
-                <div class="pane-heading dashboard-panel-heading">
-                  <h2 id="sla-title">Prazos de atendimento</h2>
-                  <span id="sla-state"></span>
-                </div>
+              <details class="pane" id="detail-sla" hidden>
+                <summary>
+                  <h2 class="pane-heading">
+                    <span id="sla-title">Prazos de atendimento</span>
+                    <span id="sla-state"></span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                  </h2>
+                </summary>
                 <div class="pane-body sla-list">
                   <div id="sla-response"></div>
                   <div id="sla-resolution"></div>
@@ -400,7 +448,7 @@
                       os dois limites. O alerta começa nos últimos 20% de cada prazo pendente.</p>
                   </details>
                 </div>
-              </section>
+              </details>
             </div>
           </div>
         </section>

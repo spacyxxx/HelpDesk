@@ -1,5 +1,5 @@
 import { badge, priorityLabels, ticketBadges, watchSla } from './tickets.js?v=sla';
-import { eventTitles } from './ticket-history.js?v=sla';
+import { eventTitles } from './ticket-history.js?v=ticket-detail';
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const timestamp = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -87,18 +87,6 @@ function deadlineRow({ priority, first_response_minutes, resolution_minutes }) {
   row.append(label);
   row.insertCell().textContent = duration(first_response_minutes);
   row.insertCell().textContent = duration(resolution_minutes);
-  return row;
-}
-
-function policyRow({ priority, first_response_minutes, resolution_minutes }) {
-  const row = document.createElement('div');
-  const term = document.createElement('dt');
-  term.append(badge(priority, priorityLabels));
-  const response = document.createElement('dd');
-  response.textContent = `Primeira resposta · ${duration(first_response_minutes)}`;
-  const resolution = document.createElement('dd');
-  resolution.textContent = `Resolução · ${duration(resolution_minutes)}`;
-  row.append(term, response, resolution);
   return row;
 }
 
@@ -286,8 +274,6 @@ export function createDashboard(request, actions) {
   const reportMetrics = document.querySelector('#report-metrics');
   const reportData = document.querySelector('#report-data');
   const reportEmpty = document.querySelector('#report-empty');
-  const reportPolicy = document.querySelector('#report-policy');
-  const policyList = reportPolicy.querySelector('.policy-list');
   const reportMessage = document.querySelector('#reports-message');
   const reportRetry = document.querySelector('#reports-retry');
   const reportCategory = reportFilters.elements.category_id;
@@ -405,8 +391,6 @@ export function createDashboard(request, actions) {
     reportMetrics.hidden = false;
     reportData.hidden = report.total === 0;
     reportEmpty.hidden = report.total > 0;
-    policyList.replaceChildren(...report.sla_policies.map(policyRow));
-    reportPolicy.hidden = false;
     reportMessage.hidden = true;
     if (!report.total) return;
 
@@ -436,7 +420,6 @@ export function createDashboard(request, actions) {
       if (!value) query.delete(key);
     }
     reportMetrics.hidden = reportData.hidden = reportEmpty.hidden = reportRetry.hidden = true;
-    reportPolicy.hidden = true;
     reportMessage.textContent = 'Carregando relatórios…';
     reportMessage.hidden = false;
     try {
@@ -517,8 +500,6 @@ export function createDashboard(request, actions) {
       reportFilters.reset();
       reportCategory.options.length = 1;
       reportTechnician.options.length = 2;
-      policyList.replaceChildren();
-      reportPolicy.hidden = true;
       for (const node of [overviewMetrics, ticketRows, activity, extraActivity, reportMetrics, reportData]) {
         node.replaceChildren();
       }

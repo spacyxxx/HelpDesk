@@ -1,7 +1,7 @@
 import { badge, ticketBadges, watchSla } from './tickets.js?v=sla';
 import { renderTicketActions } from './ticket-actions.js?v=sla';
-import { createTicketDiscussion } from './ticket-discussion.js?v=history';
-import { createTicketHistory } from './ticket-history.js?v=sla';
+import { createTicketDiscussion } from './ticket-discussion.js?v=ticket-detail';
+import { createTicketHistory } from './ticket-history.js?v=ticket-detail';
 
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -72,6 +72,7 @@ export function createTicketPages(request, dialog, backToList) {
     discussion.reset();
     history.reset();
     slaPanel.hidden = true;
+    slaPanel.open = false;
     slaPanel.querySelector('details').open = false;
     slaState.replaceChildren();
     slaResponse.replaceChildren();
@@ -157,7 +158,6 @@ export function createTicketPages(request, dialog, backToList) {
       fact('Categoria', categoryName),
       fact('Criado em', formatDate(ticket.created_at)),
       fact('Última atualização', formatDate(ticket.updated_at)),
-      fact('Primeira resposta', formatDate(ticket.first_response_at)),
       fact('Resolvido em', formatDate(ticket.resolved_at)),
     );
     detailFacts.replaceChildren(...items);

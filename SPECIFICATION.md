@@ -224,7 +224,7 @@ O cartão de SLA mantém o percentual e a contagem visíveis e inclui o botão *
 | Chamados por técnico | Contagem por `assignee_id`, com um grupo para **Sem responsável**. Técnicos com nomes iguais permanecem em grupos distintos pelo ID. Gráfico de barras. |
 | Aberturas por dia | Contagem por dia local de `created_at`, em ordem crescente de data. No intervalo fixo com resultados, dias sem aberturas contam zero. Em **Todo o período**, a série contém os dias com aberturas. Gráfico de linha. |
 
-Um recorte vazio retorna contagens zero, média ausente e séries vazias. As somas das distribuições por status, categoria, prioridade, técnico e dia conferem com o total filtrado. A API usa apenas registros reais do PostgreSQL. A tabela **Prazos de SLA** apresenta as quatro prioridades da seção 9, inclusive quando o filtro não encontra chamados. A exportação de relatórios segue como funcionalidade secundária.
+Um recorte vazio retorna contagens zero, média ausente e séries vazias. As somas das distribuições por status, categoria, prioridade, técnico e dia conferem com o total filtrado. A API usa apenas registros reais do PostgreSQL. A tela de Relatórios termina nos gráficos ou na mensagem de resultado vazio. A tabela **Prazos de SLA** continua disponível pelo botão **PRAZOS** na Visão geral. A exportação de relatórios segue como funcionalidade secundária.
 
 ### Exemplo de conferência
 
@@ -294,7 +294,19 @@ Implementar notificações internas no sistema para eventos relevantes:
 
 Permitir marcar notificações como lidas.
 
-Evitar notificações duplicadas e respeitar os destinatários autorizados.
+Os avisos de atividade são gravados na mesma transação do chamado ou comentário. O autor da ação fica fora dos destinatários. A abertura gera avisos para administradores e técnicos da fila disponível. As demais ações seguem o vínculo atual com o chamado.
+
+| Evento | Destinatários |
+| --- | --- |
+| Atribuição ou reatribuição | Solicitante, novo técnico responsável e administradores |
+| Mudança de status, resolução, reabertura ou comentário público | Solicitante, técnico responsável e administradores |
+| Primeira resposta ou resolução em alerta ou vencida | Administradores e técnico responsável |
+
+Cada evento ou comentário público gera no máximo um aviso por destinatário. Ao assumir um chamado, a atribuição e a mudança de status são eventos distintos. O aviso de atribuição é genérico. Notas internas, diagnósticos e alterações de prioridade não geram avisos de atividade. A nova prioridade pode mudar o estado dos prazos.
+
+O servidor verifica os marcos pendentes dos chamados ativos ao iniciar e a cada 30 segundos. Cada destinatário recebe no máximo um alerta por chamado, marco e situação de SLA, inclusive após reabertura. A verificação usa a situação atual da seção 9. Não há recuperação de eventos anteriores à implantação ou de alertas que já passaram.
+
+O sino mostra o total de avisos não lidos, limitado visualmente a **99+**. Em **Suporte → Notificações**, a conta pode consultar seu histórico do mais recente ao mais antigo, abrir um chamado e marcar avisos como lidos individualmente ou em lote. Abrir o chamado preserva o estado de leitura. Se o acesso ao chamado for revogado, o aviso de atividade mostra **Chamado indisponível** sem código, título ou link. Os alertas de SLA exigem que a conta ainda seja de administrador ou do técnico responsável.
 
 E-mail e outros canais externos ficam como evoluções futuras.
 
@@ -302,7 +314,13 @@ E-mail e outros canais externos ficam como evoluções futuras.
 
 O HelpDesk deverá possuir aparência de um software SaaS profissional e moderno.
 
-O frontend em `helpdesk-prototipo` permanece como referência visual, com os ajustes aprovados para o login e o cartão de SLA. O login segue a imagem fornecida pelo usuário, com fundo azul-marinho, headset, marca HelpDesk, campos de e-mail e senha com ícones e botão **Entrar**. A composição centralizada adapta-se ao computador e ao celular. O controle de visibilidade da senha começa com a senha oculta e volta a ocultá-la ao enviar o formulário.
+O frontend em `helpdesk-prototipo` permanece como referência visual, com os ajustes solicitados para o login, o cartão de SLA e o detalhe do chamado. O login segue a imagem fornecida pelo usuário, com fundo azul-marinho, headset, marca HelpDesk, campos de e-mail e senha com ícones e botão **Entrar**. A composição centralizada adapta-se ao computador e ao celular. O controle de visibilidade da senha começa com a senha oculta e volta a ocultá-la ao enviar o formulário.
+
+No detalhe do chamado, **Histórico do chamado** pode ser recolhido e exibe três eventos por página, dos mais recentes aos mais antigos. Mensagens e dados adicionais podem ser expandidos no próprio evento. **Comentários** fica no fim da coluna principal no computador e depois dos dados e prazos no celular. Conversas longas têm rolagem interna. **Dados do chamado** omite a primeira resposta, que permanece disponível nos prazos de SLA e no histórico conforme as permissões.
+
+O cartão **Prazos de atendimento** começa recolhido ao abrir um chamado. O título, a situação geral do SLA e a seta permanecem visíveis. Clicar no cabeçalho expande ou recolhe os dois prazos. **Premissas do SLA** continua com abertura independente. A atualização automática preserva a escolha do usuário.
+
+As etiquetas de prioridade e status usam fundo suave, cantos arredondados, ponto colorido e texto. As prioridades seguem as cores da tabela de prazos, com **Baixa** em cinza azulado, **Média** em azul, **Alta** em laranja e **Crítica** em vermelho. O status **Aberto** usa verde-claro.
 
 Diretrizes:
 

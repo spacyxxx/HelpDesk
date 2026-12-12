@@ -1,3 +1,7 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
@@ -7,15 +11,49 @@ from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 from starlette.types import Scope
 
-from .routers import auth, categories, dashboard, tickets, users
+from .database.session import get_session_factory
+from .routers import auth, categories, dashboard, notifications, tickets, users
+from .services.notification_delivery import notify_pending_sla
 from .services.tickets import TicketActionError
 
-app = FastAPI(title="HelpDesk")
+
+def _check_deadlines() -> None:
+    with get_session_factory().begin() as session:
+        notify_pending_sla(session)
+
+
+async def _watch_deadlines(stop: asyncio.Event) -> None:
+    while not stop.is_set():
+        try:
+            await asyncio.to_thread(_check_deadlines)
+        except Exception as error:
+            logging.getLogger(__name__).error(
+                "Falha ao gerar alertas de SLA (%s). Nova tentativa em 30 s.", type(error).__name__
+            )
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=30)
+        except TimeoutError:
+            continue
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    stop = asyncio.Event()
+    task = asyncio.create_task(_watch_deadlines(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
+
+
+app = FastAPI(title="HelpDesk", lifespan=lifespan)
 app.add_exception_handler(TicketActionError, tickets.ticket_action_error)
 app.include_router(auth.router)
 app.include_router(categories.router)
 app.include_router(tickets.router)
 app.include_router(dashboard.router)
+app.include_router(notifications.router)
 app.include_router(users.router)
 frontend_directory = Path(__file__).with_name("web")
 
