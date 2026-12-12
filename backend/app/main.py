@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 from starlette.types import Scope
 
-from .routers import auth, categories, tickets, users
+from .routers import auth, categories, dashboard, tickets, users
 from .services.tickets import TicketActionError
 
 app = FastAPI(title="HelpDesk")
@@ -15,6 +15,7 @@ app.add_exception_handler(TicketActionError, tickets.ticket_action_error)
 app.include_router(auth.router)
 app.include_router(categories.router)
 app.include_router(tickets.router)
+app.include_router(dashboard.router)
 app.include_router(users.router)
 frontend_directory = Path(__file__).with_name("web")
 

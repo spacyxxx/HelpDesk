@@ -178,27 +178,55 @@ Apresentar uma timeline na página de detalhes do chamado, respeitando a visibil
 
 ## 8. Dashboard
 
-Construir um dashboard profissional alimentado por consultas reais ao PostgreSQL.
+O dashboard usa dados do PostgreSQL. As telas **Visão geral** e **Relatórios** seguem o frontend aprovado em `helpdesk-prototipo`, conforme a referência registrada no AGENTS.md. Os relatórios usam Chart.js e oferecem também as tabelas de dados previstas no protótipo.
 
-Indicadores previstos:
+### Visibilidade por perfil
 
-- Total de chamados.
-- Chamados abertos.
-- Chamados em andamento.
-- Chamados resolvidos.
-- Chamados críticos.
-- Chamados por categoria.
-- Chamados por prioridade.
-- Chamados por técnico.
-- Tempo médio de resolução.
-- Evolução dos chamados por período.
-- Indicadores de SLA quando implementados.
+| Perfil | Visão geral | Relatórios |
+| --- | --- | --- |
+| Funcionário | Chamados abertos pela própria conta. | Acesso negado. |
+| Técnico | Chamados atribuídos à própria conta e chamados `OPEN` sem responsável, inclusive nas contagens. | Acesso negado. |
+| Administrador | Todos os chamados. | Todos os chamados dentro dos filtros selecionados. |
 
-Utilizar Chart.js para os gráficos.
+O backend aplica o recorte de acesso antes de agregar ou listar dados. A API de relatórios devolve HTTP 401 para requisições sem autenticação válida e HTTP 403 para perfis sem acesso.
 
-Implementar filtros relevantes e respeitar as permissões dos usuários.
+### Visão geral
 
-Quando não existirem dados, apresentar estados vazios apropriados. Não utilizar valores inventados para simular resultados reais.
+| Elemento | Definição no recorte do perfil |
+| --- | --- |
+| Abertos | Quantidade com status atual `OPEN`, inclusive chamados já atribuídos que ainda aguardam o início do atendimento. |
+| Em andamento | Quantidade com status atual `IN_PROGRESS`. As duas esperas têm contagens próprias por status. |
+| Resolvidos hoje | Quantidade com status atual `RESOLVED` ou `CLOSED` e `resolved_at` no dia corrente em `America/Sao_Paulo`, inclusive chamados abertos em dias anteriores. O fechamento preserva a data de resolução. |
+| Meus chamados | Total de chamados abertos pelo funcionário, em qualquer status. O cartão aparece no perfil de funcionário. |
+| Chamados recentes | Até sete chamados ordenados por `created_at` decrescente, com desempate pelo ID decrescente. |
+| Atividades recentes | Até 16 entradas do histórico em ordem decrescente de data, com desempate determinístico por ID e tipo. O painel mostra as quatro primeiras e permite expandir as demais. Atribuições, diagnósticos e notas internas seguem a regra do histórico. |
+| SLA dentro do prazo | Cartão para técnico e administrador. Após a integração da Semana 7, representa a porcentagem dos chamados ativos autorizados com os dois marcos dentro do prazo, segundo a política aprovada. Quando o denominador for zero, exibe `—`. |
+
+### Filtros dos relatórios
+
+- Período de abertura de 7, 30 ou 90 dias de calendário, ou todo o período. O padrão é **Últimos 30 dias**, incluindo hoje. Use `created_at` no intervalo entre a meia-noite local do primeiro dia e a meia-noite local seguinte a hoje, com início inclusivo e fim exclusivo. O calendário usa `America/Sao_Paulo`, e as comparações usam os instantes correspondentes no PostgreSQL.
+- Categoria por `category_id`, prioridade atual e técnico por `assignee_id` atual. A opção **Sem responsável** seleciona `assignee_id IS NULL`. Os filtros preenchidos são combinados com `AND` e afetam todos os indicadores e gráficos.
+- As contagens refletem o estado atual dos chamados que foram abertos no período. A reatribuição e a mudança de prioridade alteram seus respectivos agrupamentos. Por exemplo, um chamado aberto há uma semana e resolvido hoje conta entre os resolvidos do relatório de 30 dias e em **Resolvidos hoje** na Visão geral.
+
+### Indicadores e gráficos dos relatórios
+
+| Indicador | Fórmula ou agrupamento no recorte filtrado |
+| --- | --- |
+| Total de chamados | `COUNT(*)`, com uma ocorrência por chamado. |
+| Abertos e em andamento | Contagens de `OPEN` e `IN_PROGRESS`, respectivamente. A distribuição por status agrupa pelos seis estados do ciclo de vida. |
+| Resolvidos | Contagem dos chamados em `RESOLVED` ou `CLOSED` com `resolved_at` preenchido. Um chamado reaberto volta a contar após nova resolução. |
+| Críticos | Contagem dos chamados com prioridade atual `CRITICAL`, em qualquer status. |
+| Tempo médio de resolução | Média de `resolved_at - created_at` sobre o mesmo conjunto do indicador **Resolvidos**. A duração usa horas corridas desde a abertura original, inclusive esperas e reaberturas. A interface exibe horas com até uma casa decimal e usa `—` quando nenhum chamado entra na média. |
+| Chamados por categoria | Contagem por `category_id`, com o nome atual da categoria. Gráfico de barras. |
+| Chamados por prioridade | Contagem pela prioridade atual. Gráfico de rosca. |
+| Chamados por técnico | Contagem por `assignee_id`, com um grupo para **Sem responsável**. Técnicos com nomes iguais permanecem em grupos distintos pelo ID. Gráfico de barras. |
+| Aberturas por dia | Contagem por dia local de `created_at`, em ordem crescente de data. No intervalo fixo com resultados, dias sem aberturas contam zero. Em **Todo o período**, a série contém os dias com aberturas. Gráfico de linha. |
+
+Um recorte vazio retorna contagens zero, média ausente e séries vazias. As somas das distribuições por status, categoria, prioridade, técnico e dia conferem com o total filtrado. A API usa apenas registros reais do PostgreSQL. Os prazos e indicadores de SLA dependem da política da Semana 7, e a exportação de relatórios segue como funcionalidade secundária.
+
+### Exemplo de conferência
+
+Considere cinco chamados abertos no mesmo dia local, um `OPEN`, um `IN_PROGRESS`, um `WAITING_USER`, um `RESOLVED` após duas horas e um `CLOSED` após ter sido resolvido em seis horas. Se dois têm prioridade crítica, o relatório desse dia retorna total **5**, abertos **1**, em andamento **1**, resolvidos **2**, críticos **2** e tempo médio de **4 h**. Com um chamado sem responsável e dois para cada um de dois técnicos, o agrupamento por técnico retorna **1**, **2** e **2**. Ao reabrir o chamado resolvido em duas horas, o total continua **5**, em andamento passa a **2**, resolvidos cai para **1** e a média passa a **6 h**.
 
 ## 9. SLA
 

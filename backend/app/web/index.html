@@ -7,8 +7,8 @@
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css?v=dashboard">
-  <script src="/static/helpdesk.js?v=dashboard-2" type="module"></script>
+  <link rel="stylesheet" href="/static/helpdesk.css?v=reports-2">
+  <script src="/static/helpdesk.js?v=reports-2" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
@@ -145,8 +145,10 @@
           <div id="report-data" class="report-grid" hidden></div>
           <section id="report-empty" class="pane" hidden>
             <h2 class="pane-heading">Resultados</h2>
-            <div class="pane-body">
-              <p>Nenhum chamado neste recorte.</p>
+            <div class="report-empty-body">
+              <span class="tile-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
+              <strong>Nenhum chamado neste recorte</strong>
+              <p>Altere o período ou os filtros para consultar outros chamados.</p>
               <button id="clear-report-filters" class="btn btn-outline-secondary" type="button">Limpar filtros</button>
             </div>
           </section>
