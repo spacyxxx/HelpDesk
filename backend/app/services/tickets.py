@@ -6,6 +6,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
+from sqlalchemy.sql.selectable import CTE, Subquery
 
 from ..models import (
     Ticket,
@@ -21,6 +22,8 @@ from ..models import (
 )
 from ..models.ticket_event import TicketEventValues
 from ..schemas.ticket import (
+    RecentTicket,
+    RecentTicketActivity,
     StaffTicketDetail,
     TicketCommentCreate,
     TicketCommentResponse,
@@ -99,7 +102,7 @@ def _available_tickets() -> ColumnElement[bool]:
     return and_(Ticket.assignee_id.is_(None), Ticket.status == TicketStatus.OPEN)
 
 
-def _visible_tickets(user: User) -> Select[tuple[Ticket]]:
+def visible_tickets(user: User) -> Select[tuple[Ticket]]:
     query = select(Ticket)
     if user.role == UserRole.ADMIN:
         return query
@@ -109,7 +112,7 @@ def _visible_tickets(user: User) -> Select[tuple[Ticket]]:
 
 
 def list_tickets(session: Session, user: User, filters: TicketFilters) -> list[Ticket]:
-    query = _visible_tickets(user).options(
+    query = visible_tickets(user).options(
         load_only(
             Ticket.public_id, Ticket.title, Ticket.category_id, Ticket.priority,
             Ticket.status, Ticket.created_at, Ticket.updated_at,
@@ -140,7 +143,7 @@ def list_tickets(session: Session, user: User, filters: TicketFilters) -> list[T
 def get_ticket(
     session: Session, user: User, public_id: str
 ) -> StaffTicketDetail | TicketDetail | None:
-    ticket = session.scalar(_visible_tickets(user).where(Ticket.public_id == public_id))
+    ticket = session.scalar(visible_tickets(user).where(Ticket.public_id == public_id))
     return _ticket_detail(ticket, user) if ticket is not None else None
 
 
@@ -158,7 +161,7 @@ def _ticket_detail(ticket: Ticket, user: User) -> StaffTicketDetail | TicketDeta
 
 def _lock_ticket(session: Session, user: User, public_id: str) -> Ticket:
     ticket = session.scalar(
-        _visible_tickets(user).where(Ticket.public_id == public_id).with_for_update()
+        visible_tickets(user).where(Ticket.public_id == public_id).with_for_update()
     )
     if ticket is None:
         raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
@@ -206,7 +209,7 @@ def _list_comments(
 ) -> list[TicketCommentResponse]:
     # The outer join keeps visible tickets with no matching messages.
     query = (
-        _visible_tickets(user)
+        visible_tickets(user)
         .with_only_columns(TicketComment, User.name, User.role, allowed.label("allowed"))
         .select_from(Ticket)
         .outerjoin(
@@ -233,16 +236,11 @@ def _list_comments(
     ]
 
 
-def list_ticket_history(session: Session, user: User, public_id: str) -> list[TicketHistoryEntry]:
-    visible_ticket = (
-        _visible_tickets(user)
-        .with_only_columns(Ticket.id, _internal_access(user).label("can_view_internal"))
-        .where(Ticket.public_id == public_id)
-        .cte()
-    )
+def _visible_history(visible: CTE) -> Subquery:
     events = (
         select(
             TicketEvent.id.label("entry_id"),
+            TicketEvent.ticket_id,
             cast(TicketEvent.event_type, String).label("event_type"),
             TicketEvent.author_id,
             TicketEvent.created_at,
@@ -251,16 +249,17 @@ def list_ticket_history(session: Session, user: User, public_id: str) -> list[Ti
             TicketEvent.new_values,
             null().label("content"),
         )
-        .select_from(visible_ticket)
-        .join(TicketEvent, TicketEvent.ticket_id == visible_ticket.c.id)
+        .select_from(visible)
+        .join(TicketEvent, TicketEvent.ticket_id == visible.c.id)
         .where(
-            or_(visible_ticket.c.can_view_internal, TicketEvent.visibility == TicketEventVisibility.PUBLIC)
+            or_(visible.c.can_view_internal, TicketEvent.visibility == TicketEventVisibility.PUBLIC)
         )
     )
     is_note = TicketComment.visibility == TicketCommentVisibility.INTERNAL
     messages = (
         select(
             TicketComment.id,
+            TicketComment.ticket_id,
             case((is_note, "NOTE"), else_="COMMENT"),
             TicketComment.author_id,
             TicketComment.created_at,
@@ -269,28 +268,88 @@ def list_ticket_history(session: Session, user: User, public_id: str) -> list[Ti
             null(),
             TicketComment.content,
         )
-        .select_from(visible_ticket)
-        .join(TicketComment, TicketComment.ticket_id == visible_ticket.c.id)
+        .select_from(visible)
+        .join(TicketComment, TicketComment.ticket_id == visible.c.id)
         .where(
             or_(
-                visible_ticket.c.can_view_internal,
+                visible.c.can_view_internal,
                 TicketComment.visibility == TicketCommentVisibility.PUBLIC,
             )
         )
     )
-    history = events.union_all(messages).subquery()
+    return events.union_all(messages).subquery()
+
+
+def _history_order(history: Subquery) -> tuple[ColumnElement, ...]:
+    return history.c.created_at.desc(), history.c.entry_id.desc(), history.c.event_type
+
+
+def list_ticket_history(session: Session, user: User, public_id: str) -> list[TicketHistoryEntry]:
+    visible_ticket = (
+        visible_tickets(user)
+        .with_only_columns(Ticket.id, _internal_access(user).label("can_view_internal"))
+        .where(Ticket.public_id == public_id)
+        .cte()
+    )
+    history = _visible_history(visible_ticket)
     # The outer join distinguishes a visible ticket with no entries from a hidden ticket.
     query = (
         select(history, User.name.label("author_name"))
         .select_from(visible_ticket)
         .outerjoin(history, true())
         .outerjoin(User, User.id == history.c.author_id)
-        .order_by(history.c.created_at.desc(), history.c.entry_id.desc(), history.c.event_type)
+        .order_by(*_history_order(history))
     )
     rows = session.execute(query).mappings().all()
     if not rows:
         raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
     return [TicketHistoryEntry.model_validate(row) for row in rows if row.entry_id is not None]
+
+
+def list_recent_tickets(session: Session, user: User) -> list[RecentTicket]:
+    query = (
+        visible_tickets(user)
+        .with_only_columns(
+            Ticket.public_id, Ticket.title, Ticket.priority, Ticket.status,
+            User.name.label("assignee_name"),
+        )
+        .select_from(Ticket)
+        .outerjoin(User, and_(User.id == Ticket.assignee_id, _internal_access(user)))
+        .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+        .limit(7)
+    )
+    return [RecentTicket.model_validate(row) for row in session.execute(query).mappings()]
+
+
+def list_recent_ticket_activity(session: Session, user: User) -> list[RecentTicketActivity]:
+    visible = (
+        visible_tickets(user)
+        .with_only_columns(Ticket.id, _internal_access(user).label("can_view_internal"))
+        .cte()
+    )
+    history = _visible_history(visible)
+    # Apply visibility before the limit, then look up titles and authors for those rows only.
+    recent = (
+        select(
+            history.c.entry_id, history.c.ticket_id, history.c.author_id,
+            history.c.event_type, history.c.created_at, history.c.internal,
+        )
+        .order_by(*_history_order(history))
+        .limit(16)
+        .subquery()
+    )
+    query = (
+        select(
+            Ticket.public_id, Ticket.title,
+            recent.c.event_type, recent.c.created_at, recent.c.internal,
+            User.name.label("author_name"),
+        )
+        .select_from(recent)
+        .join(Ticket, Ticket.id == recent.c.ticket_id)
+        .join(User, User.id == recent.c.author_id)
+        .order_by(*_history_order(recent))
+    )
+    return [RecentTicketActivity.model_validate(row) for row in session.execute(query).mappings()]
 
 
 def create_public_comment(

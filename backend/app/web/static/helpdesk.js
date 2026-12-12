@@ -2,7 +2,7 @@ import { createTicketList } from './tickets.js?v=dashboard';
 import { createTicketPages } from './ticket-pages.js?v=dashboard';
 import { createAdminPages, initials, roleLabels } from './admin.js';
 import { createOperationDialog } from './operation-dialog.js';
-import { createDashboard } from './dashboard.js?v=dashboard-2';
+import { createDashboard } from './dashboard.js?v=reports-2';
 
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');

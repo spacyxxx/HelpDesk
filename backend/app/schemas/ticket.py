@@ -64,6 +64,14 @@ class StaffTicketDetail(TicketDetail):
     diagnosis: str | None
 
 
+class RecentTicket(BaseModel):
+    public_id: str
+    title: str
+    priority: TicketPriority
+    status: TicketStatus
+    assignee_name: str | None
+
+
 class TicketCommentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -92,14 +100,22 @@ class TicketHistoryValues(BaseModel):
     solution: str | None = None
 
 
-class TicketHistoryEntry(BaseModel):
+class TicketActivity(BaseModel):
     event_type: TicketEventType | Literal["COMMENT", "NOTE"]
     author_name: str
     created_at: datetime
     internal: bool
+
+
+class TicketHistoryEntry(TicketActivity):
     previous_values: TicketHistoryValues | None
     new_values: TicketHistoryValues | None
     content: str | None
+
+
+class RecentTicketActivity(TicketActivity):
+    public_id: str
+    title: str
 
 
 class TicketFilters(BaseModel):

@@ -118,43 +118,110 @@ function activityRow(activity, openDetail) {
 }
 
 function technicianLabel(person, people) {
+  if (person.technician_id === null) return person.name;
   return people.some((other) => other.technician_id !== person.technician_id && other.name === person.name)
     ? `${person.name} · #${person.technician_id}`
     : person.name;
 }
 
-function reportTable(title, rows) {
-  const panel = document.createElement('section');
-  panel.className = 'pane';
-  const heading = document.createElement('h2');
-  heading.className = 'pane-heading';
-  heading.textContent = title;
+function reportFigures(report) {
+  const byCount = (left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'pt-BR');
+  return [
+    {
+      id: 'categories', title: 'Chamados por categoria', column: 'Categoria', type: 'bar',
+      rows: report.by_category.map(({ name, total }) => [name, total]).sort(byCount),
+    },
+    {
+      id: 'priorities', title: 'Chamados por prioridade', column: 'Prioridade', type: 'doughnut',
+      rows: report.by_priority.map(({ priority, total }) => [priorityLabels[priority], total]).sort(byCount),
+    },
+    {
+      id: 'technicians', title: 'Chamados por técnico', column: 'Técnico', type: 'bar',
+      rows: report.by_technician.map((row) => [technicianLabel(row, report.by_technician), row.total]).sort(byCount),
+    },
+    {
+      id: 'evolution', title: 'Aberturas por dia', column: 'Data', type: 'line',
+      rows: report.by_day.map(({ day, total }) => [calendarDate.format(new Date(day)), total]),
+    },
+  ];
+}
+
+function reportTable({ id, title, column, rows }) {
   const details = document.createElement('details');
-  details.className = 'pane-body report-table';
-  details.open = true;
+  details.className = 'chart-data';
   const summary = document.createElement('summary');
   summary.textContent = 'Consultar dados';
+  summary.setAttribute('aria-label', `Consultar dados de ${title.toLocaleLowerCase('pt-BR')}`);
+  details.append(summary);
+  const viewport = document.createElement('div');
+  viewport.className = 'chart-table-scroll';
+  viewport.tabIndex = 0;
+  viewport.setAttribute('role', 'region');
+  viewport.setAttribute('aria-label', title);
   const table = document.createElement('table');
   table.className = 'table';
   table.setAttribute('aria-label', title);
   const header = table.createTHead().insertRow();
-  for (const label of ['Grupo', 'Chamados']) {
+  for (const label of [column, 'Chamados']) {
     const cell = document.createElement('th');
     cell.scope = 'col';
     cell.textContent = label;
     header.append(cell);
   }
   const body = table.createTBody();
+  const emptyDays = [];
   for (const [label, total] of rows) {
     const row = body.insertRow();
+    if (id === 'evolution' && total === 0) emptyDays.push(row);
     const group = document.createElement('th');
     group.scope = 'row';
     group.textContent = label;
     row.append(group);
     row.insertCell().textContent = number.format(total);
   }
-  details.append(summary, table);
-  panel.append(heading, details);
+  if (emptyDays.length) {
+    const count = document.createElement('span');
+    count.className = 'chart-day-count';
+    summary.append(count);
+    const label = document.createElement('label');
+    label.className = 'chart-day-filter';
+    const includeEmpty = document.createElement('input');
+    includeEmpty.type = 'checkbox';
+    label.append(includeEmpty, 'Incluir dias sem chamados');
+    details.append(label);
+
+    function updateDays() {
+      for (const day of emptyDays) day.hidden = !includeEmpty.checked;
+      count.textContent = includeEmpty.checked
+        ? `${rows.length} dias`
+        : `${rows.length - emptyDays.length} de ${rows.length} dias`;
+      viewport.scrollTop = 0;
+    }
+    includeEmpty.addEventListener('change', updateDays);
+    updateDays();
+  }
+  viewport.append(table);
+  details.append(viewport);
+  return details;
+}
+
+function reportPanel(figure) {
+  const panel = document.createElement('section');
+  panel.className = 'pane';
+  const heading = document.createElement('h2');
+  heading.className = 'pane-heading';
+  heading.textContent = figure.title;
+  const content = document.createElement('div');
+  content.className = 'pane-body chart-body';
+  const frame = document.createElement('div');
+  frame.className = 'chart-frame';
+  const canvas = document.createElement('canvas');
+  canvas.id = `chart-${figure.id}`;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', figure.title);
+  frame.append(canvas);
+  content.append(frame, reportTable(figure));
+  panel.append(heading, content);
   return panel;
 }
 
@@ -178,6 +245,7 @@ export function createDashboard(request, actions) {
   const reportRetry = document.querySelector('#reports-retry');
   const reportCategory = reportFilters.elements.category_id;
   const reportTechnician = reportFilters.elements.technician;
+  const charts = [];
   let controller;
   let user;
   let filterOptionsLoaded;
@@ -254,7 +322,12 @@ export function createDashboard(request, actions) {
     filterOptionsLoaded = true;
   }
 
-  function renderReports(report) {
+  function destroyCharts() {
+    for (const chart of charts) chart.destroy();
+    charts.length = 0;
+  }
+
+  async function renderReports(report, signal) {
     const average = report.mean_resolution_hours;
     reportMetrics.replaceChildren(
       metric('Total de chamados', report.total, 'ticket-perforated', 'blue'),
@@ -264,20 +337,33 @@ export function createDashboard(request, actions) {
       metric('Críticos', report.critical, 'exclamation-circle', 'rose'),
       metric('Tempo médio de resolução', average === null ? '—' : `${number.format(average)} h`, 'clock', 'slate'),
     );
-    const byCount = (left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'pt-BR');
-    reportData.replaceChildren(...(report.total ? [
-      reportTable('Chamados por categoria', report.by_category.map(({ name, total }) => [name, total]).sort(byCount)),
-      reportTable('Chamados por prioridade', report.by_priority.map(({ priority, total }) => [priorityLabels[priority], total]).sort(byCount)),
-      reportTable('Chamados por técnico', report.by_technician.map((row) => [technicianLabel(row, report.by_technician), row.total]).sort(byCount)),
-      reportTable('Aberturas por dia', report.by_day.map(({ day, total }) => [calendarDate.format(new Date(day)), total])),
-    ] : []));
     reportMetrics.hidden = false;
     reportData.hidden = report.total === 0;
     reportEmpty.hidden = report.total > 0;
+    reportMessage.hidden = true;
+    if (!report.total) return;
+
+    const figures = reportFigures(report);
+    reportData.replaceChildren(...figures.map(reportPanel));
+    try {
+      const { createReportChart } = await import('./report-charts.js?v=1');
+      if (signal.aborted) return;
+      for (const { id, type, rows } of figures) {
+        const canvas = reportData.querySelector(`#chart-${id}`);
+        charts.push(createReportChart(canvas, type, rows));
+      }
+    } catch {
+      if (signal.aborted) return;
+      destroyCharts();
+      for (const frame of reportData.querySelectorAll('.chart-frame')) frame.hidden = true;
+      for (const table of reportData.querySelectorAll('details')) table.open = true;
+    }
   }
 
   async function loadReports() {
     const signal = newSignal();
+    destroyCharts();
+    reportData.replaceChildren();
     const query = new URLSearchParams(new FormData(reportFilters));
     for (const [key, value] of [...query]) {
       if (!value) query.delete(key);
@@ -288,8 +374,7 @@ export function createDashboard(request, actions) {
     try {
       const [report] = await Promise.all([get(`/dashboard/reports?${query}`, signal), loadReportOptions(signal)]);
       if (signal.aborted) return;
-      renderReports(report);
-      reportMessage.hidden = true;
+      await renderReports(report, signal);
     } catch {
       if (signal.aborted) return;
       controller.abort();
@@ -319,6 +404,7 @@ export function createDashboard(request, actions) {
 
   function hide() {
     controller?.abort();
+    destroyCharts();
     overview.hidden = reports.hidden = true;
   }
 

@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from secrets import token_urlsafe
 from uuid import uuid4
@@ -23,8 +24,8 @@ from app.services.users import create_user
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture(scope="session")
-def test_db() -> Iterator[Engine]:
+@contextmanager
+def migrated_test_database() -> Iterator[Engine]:
     url = Settings().database_url
     name = f"helpdesk_test_{uuid4().hex}"
     admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
@@ -46,6 +47,12 @@ def test_db() -> Iterator[Engine]:
                 connection.exec_driver_sql(f'DROP DATABASE "{name}"')
     finally:
         admin.dispose()
+
+
+@pytest.fixture(scope="session")
+def test_db() -> Iterator[Engine]:
+    with migrated_test_database() as engine:
+        yield engine
 
 
 @pytest.fixture(scope="session")
