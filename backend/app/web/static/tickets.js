@@ -30,7 +30,7 @@ const descriptions = {
   'Buscar chamados': 'Consulte os chamados disponíveis e os atribuídos a você.',
 };
 
-function badge(value, labels) {
+export function badge(value, labels) {
   const tag = document.createElement('span');
   tag.className = 'badge ticket-badge';
   tag.dataset.value = value;
@@ -40,6 +40,22 @@ function badge(value, labels) {
 
 export function ticketBadges(ticket) {
   return [badge(ticket.status, statusLabels), badge(ticket.priority, priorityLabels)];
+}
+
+// Refresh visible SLA indicators without resetting the current form or focus.
+export function watchSla(signal, refresh) {
+  async function check() {
+    if (!document.hidden && !document.querySelector('dialog[open]')) {
+      try {
+        if (!await refresh()) return;
+      } catch {
+        // Keep the last successful reading and retry on the next check.
+      }
+    }
+    if (!signal.aborted) timer = setTimeout(check, 30_000);
+  }
+  let timer = setTimeout(check, 30_000);
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
 }
 
 function ticketRow(ticket, categories, openDetail) {

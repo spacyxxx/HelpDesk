@@ -35,6 +35,7 @@ from ..schemas.ticket import (
     TicketStatusChange,
 )
 from .categories import CategoryNotFound
+from .sla import ticket_sla, ticket_sla_states
 
 _TRANSITIONS = {
     TicketStatus.OPEN: {TicketStatus.IN_PROGRESS},
@@ -143,20 +144,25 @@ def list_tickets(session: Session, user: User, filters: TicketFilters) -> list[T
 def get_ticket(
     session: Session, user: User, public_id: str
 ) -> StaffTicketDetail | TicketDetail | None:
-    ticket = session.scalar(visible_tickets(user).where(Ticket.public_id == public_id))
-    return _ticket_detail(ticket, user) if ticket is not None else None
+    query = visible_tickets(user).where(Ticket.public_id == public_id)
+    if user.role == UserRole.EMPLOYEE:
+        ticket = session.scalar(query)
+        return TicketDetail.model_validate(ticket) if ticket is not None else None
+
+    row = session.execute(query.add_columns(*ticket_sla_states())).one_or_none()
+    if row is None:
+        return None
+    ticket, response, resolution = row
+    schema = StaffTicketDetail if _can_view_internal(ticket, user) else TicketDetail
+    detail = schema.model_validate(ticket)
+    detail.sla = ticket_sla(ticket, response, resolution)
+    return detail
 
 
 def _can_view_internal(ticket: Ticket, user: User) -> bool:
     return user.role == UserRole.ADMIN or (
         user.role == UserRole.TECHNICIAN and ticket.assignee_id == user.id
     )
-
-
-def _ticket_detail(ticket: Ticket, user: User) -> StaffTicketDetail | TicketDetail:
-    if _can_view_internal(ticket, user):
-        return StaffTicketDetail.model_validate(ticket)
-    return TicketDetail.model_validate(ticket)
 
 
 def _lock_ticket(session: Session, user: User, public_id: str) -> Ticket:
@@ -391,7 +397,10 @@ def _save_changes(
     session: Session, ticket: Ticket, user: User
 ) -> StaffTicketDetail | TicketDetail:
     session.flush()
-    result = _ticket_detail(ticket, user)
+    # Read the generated deadlines and their states after the update, before commit.
+    result = get_ticket(session, user, ticket.public_id)
+    if result is None:
+        raise TicketActionError(TicketErrorReason.NOT_FOUND, "Chamado não encontrado.")
     session.commit()
     return result
 

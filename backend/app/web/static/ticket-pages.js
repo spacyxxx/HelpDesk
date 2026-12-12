@@ -1,15 +1,34 @@
-import { ticketBadges } from './tickets.js?v=dashboard';
-import { renderTicketActions } from './ticket-actions.js?v=dashboard';
+import { badge, ticketBadges, watchSla } from './tickets.js?v=sla';
+import { renderTicketActions } from './ticket-actions.js?v=sla';
 import { createTicketDiscussion } from './ticket-discussion.js?v=history';
-import { createTicketHistory } from './ticket-history.js?v=dashboard';
+import { createTicketHistory } from './ticket-history.js?v=sla';
 
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
 });
+const slaLabels = {
+  ON_TIME: 'Dentro do prazo',
+  AT_RISK: 'Próximo do vencimento',
+  BREACHED: 'Violado',
+};
 
 function formatDate(value) {
   return value ? dateTimeFormat.format(new Date(value)) : '—';
+}
+
+function renderMilestone(container, label, milestone, done) {
+  const title = document.createElement('strong');
+  title.textContent = label;
+  const deadline = document.createElement('span');
+  deadline.textContent = `Limite em ${formatDate(milestone.due_at)}`;
+  container.replaceChildren(title, deadline);
+  if (done) {
+    const completed = document.createElement('span');
+    completed.textContent = `Registrado em ${formatDate(done)}`;
+    container.append(completed);
+  }
+  container.append(badge(milestone.state, slaLabels));
 }
 
 function fact(label, value) {
@@ -38,6 +57,10 @@ export function createTicketPages(request, dialog, backToList) {
   const detailContent = document.querySelector('#detail-content');
   const detailDescription = document.querySelector('#detail-description');
   const detailFacts = document.querySelector('#detail-facts');
+  const slaPanel = document.querySelector('#detail-sla');
+  const slaState = document.querySelector('#sla-state');
+  const slaResponse = document.querySelector('#sla-response');
+  const slaResolution = document.querySelector('#sla-resolution');
   const openButtons = document.querySelectorAll('[data-open-ticket]');
   const history = createTicketHistory(request, formatDate);
   const discussion = createTicketDiscussion(request, formatDate, history.refresh);
@@ -48,6 +71,11 @@ export function createTicketPages(request, dialog, backToList) {
     controller?.abort();
     discussion.reset();
     history.reset();
+    slaPanel.hidden = true;
+    slaPanel.querySelector('details').open = false;
+    slaState.replaceChildren();
+    slaResponse.replaceChildren();
+    slaResolution.replaceChildren();
     opening.hidden = true;
     detail.hidden = true;
   }
@@ -133,7 +161,16 @@ export function createTicketPages(request, dialog, backToList) {
       fact('Resolvido em', formatDate(ticket.resolved_at)),
     );
     detailFacts.replaceChildren(...items);
+    if (ticket.sla) renderSla(ticket);
     detailContent.hidden = false;
+  }
+
+  function renderSla(ticket) {
+    const { state, first_response, resolution } = ticket.sla;
+    slaState.replaceChildren(badge(state, slaLabels));
+    renderMilestone(slaResponse, 'Primeira resposta', first_response, ticket.first_response_at);
+    renderMilestone(slaResolution, 'Resolução', resolution, ticket.resolved_at);
+    slaPanel.hidden = false;
   }
 
   async function openDetail(publicId, success = '') {
@@ -146,8 +183,9 @@ export function createTicketPages(request, dialog, backToList) {
     detailMessage.className = 'alert alert-light';
     detailMessage.textContent = 'Carregando chamado…';
     const signal = show(detail, detailTitle);
+    const path = `/tickets/${encodeURIComponent(publicId)}`;
     try {
-      const response = await request(`/tickets/${encodeURIComponent(publicId)}`, { signal });
+      const response = await request(path, { signal });
       if (signal.aborted) {
         return;
       }
@@ -167,7 +205,7 @@ export function createTicketPages(request, dialog, backToList) {
       renderDetail(ticket, categoryName);
       history.show(ticket, categoryName, signal);
       discussion.show(ticket, profile, signal);
-      renderTicketActions(ticket, profile, {
+      const actionOptions = {
         request,
         dialog,
         signal,
@@ -177,10 +215,39 @@ export function createTicketPages(request, dialog, backToList) {
           detailMessage.className = 'alert alert-danger';
           detailMessage.textContent = message;
         },
-      });
+      };
+      renderTicketActions(ticket, profile, actionOptions);
       detailMessage.hidden = !success;
       detailMessage.className = 'alert alert-success';
       detailMessage.textContent = success;
+      if (ticket.sla && !ticket.resolved_at) {
+        let previous = ticket;
+        watchSla(signal, async () => {
+          const latest = await request(path, { signal });
+          if (signal.aborted) return false;
+          if (latest.status === 404 || latest.status === 403) {
+            openDetail(publicId);
+            return false;
+          }
+          if (!latest.ok) return true;
+          const current = await latest.json();
+          if (signal.aborted) return false;
+          if (!current.sla || ('assignee_id' in current) !== ('assignee_id' in previous)) {
+            openDetail(publicId);
+            return false;
+          }
+          if (current.updated_at !== previous.updated_at) {
+            renderDetail(current, categoryName);
+            renderTicketActions(current, profile, actionOptions);
+            history.show(current, categoryName, signal);
+            if (current.status === 'CLOSED') discussion.show(current, profile, signal);
+          } else {
+            renderSla(current);
+          }
+          previous = current;
+          return !current.resolved_at;
+        });
+      }
     } catch {
       if (!signal.aborted) {
         detailMessage.className = 'alert alert-danger';

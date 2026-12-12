@@ -85,6 +85,7 @@ async def test_list_and_detail_use_same_visibility(
         if detail.status_code == 200:
             body = detail.json()
             assert body["description"] == "Descrição detalhada"
+            assert ("sla" in body) == (role in (UserRole.ADMIN, UserRole.TECHNICIAN))
             assert ("diagnosis" in body) == (
                 role == UserRole.ADMIN or (role == UserRole.TECHNICIAN and name == "assigned")
             )

@@ -45,18 +45,34 @@ class DailyCount(BaseModel):
     total: int
 
 
+class SlaMetrics(BaseModel):
+    active: int
+    on_time: int
+    percentage: int | None
+
+
 class OverviewMetrics(BaseModel):
     total: int
     opened: int
     in_progress: int
     resolved_today: int
     by_status: list[StatusCount]
+    sla: SlaMetrics | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class SlaPolicy(BaseModel):
+    priority: TicketPriority
+    first_response_minutes: int
+    resolution_minutes: int
 
 
 class DashboardOverview(BaseModel):
     metrics: OverviewMetrics
     recent_tickets: list[RecentTicket]
     recent_activity: list[RecentTicketActivity]
+    sla_policies: list[SlaPolicy] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class ReportMetrics(BaseModel):
@@ -71,3 +87,4 @@ class ReportMetrics(BaseModel):
     by_priority: list[PriorityCount]
     by_technician: list[TechnicianCount]
     by_day: list[DailyCount]
+    sla_policies: list[SlaPolicy]

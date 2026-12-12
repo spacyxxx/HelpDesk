@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import event, select
@@ -301,6 +301,11 @@ async def test_rolls_back_ticket_and_events_when_transaction_fails(
             )
         with pytest.raises(RuntimeError, match="Falha após inserir evento"):
             await client.post(f"{ticket_path}/claim", headers=authorization[UserRole.TECHNICIAN])
+        with pytest.raises(RuntimeError, match="Falha após inserir evento"):
+            await client.patch(
+                f"{ticket_path}/priority", headers=authorization[UserRole.ADMIN],
+                json={"priority": "CRITICAL"},
+            )
     finally:
         event.remove(Session, "after_flush", fail_after_event_insert)
 
@@ -311,6 +316,9 @@ async def test_rolls_back_ticket_and_events_when_transaction_fails(
         ).one()
         assert ticket.status == TicketStatus.OPEN
         assert ticket.assignee_id is None and ticket.first_response_at is None
+        assert ticket.priority == TicketPriority.MEDIUM
+        assert ticket.first_response_due_at == ticket.created_at + timedelta(hours=4)
+        assert ticket.resolution_due_at == ticket.created_at + timedelta(hours=24)
         assert _ticket_events(session, ticket_path) == []
 
     history = await client.get(f"{ticket_path}/history", headers=authorization[UserRole.ADMIN])

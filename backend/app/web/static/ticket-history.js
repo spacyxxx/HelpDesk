@@ -1,4 +1,4 @@
-import { priorityLabels, statusLabels } from './tickets.js?v=dashboard';
+import { priorityLabels, statusLabels } from './tickets.js?v=sla';
 
 export const eventTitles = {
   CREATED: 'Chamado aberto',

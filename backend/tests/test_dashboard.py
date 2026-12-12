@@ -197,6 +197,12 @@ def test_report_presets_and_empty_collections(sample: DashboardSample) -> None:
         "total": 0, "opened": 0, "in_progress": 0, "resolved": 0, "critical": 0,
         "mean_resolution_hours": None, "by_status": [], "by_category": [],
         "by_priority": [], "by_technician": [], "by_day": [],
+        "sla_policies": [
+            {"priority": "LOW", "first_response_minutes": 480, "resolution_minutes": 2880},
+            {"priority": "MEDIUM", "first_response_minutes": 240, "resolution_minutes": 1440},
+            {"priority": "HIGH", "first_response_minutes": 60, "resolution_minutes": 480},
+            {"priority": "CRITICAL", "first_response_minutes": 15, "resolution_minutes": 240},
+        ],
     }
 
 
@@ -300,6 +306,38 @@ def test_overview_applies_the_same_ticket_scope_and_counts_resolutions_by_local_
 
     other_day = get_overview_metrics(sample.session, sample.admin, today=date(2026, 12, 10))
     assert other_day.resolved_today == 0
+
+
+def test_sla_card_counts_only_visible_active_tickets(sample: DashboardSample) -> None:
+    session = sample.session
+    now = datetime(2026, 12, 12, 15, tzinfo=UTC)
+    ready, working, waiting, *_, assigned = session.scalars(select(Ticket).order_by(Ticket.id))
+    ready.created_at = now - timedelta(minutes=12)  # Exactly 20% left, unassigned.
+    working.created_at = now - timedelta(hours=2)
+    working.first_response_at = working.created_at + timedelta(hours=1)
+    waiting.created_at = now - timedelta(hours=6)
+    waiting.first_response_at = waiting.created_at + timedelta(hours=4, microseconds=1)
+    assigned.status = TicketStatus.WAITING_THIRD_PARTY
+    assigned.created_at = now - timedelta(hours=10)
+    assigned.first_response_at = assigned.created_at + timedelta(hours=2)
+    session.flush()
+
+    def metrics(user: User):
+        return get_overview_metrics(session, user, at=now).sla
+
+    assert metrics(sample.admin).model_dump() == {"active": 4, "on_time": 2, "percentage": 50}
+    assert metrics(sample.technician).model_dump() == {"active": 2, "on_time": 1, "percentage": 50}
+    assert metrics(sample.other_technician).model_dump() == {
+        "active": 3, "on_time": 1, "percentage": 33,
+    }
+    assert metrics(sample.employee) is None
+
+    ready.assignee_id = working.assignee_id = sample.other_technician.id
+    session.flush()
+    assert metrics(sample.technician).model_dump() == {
+        "active": 0, "on_time": 0, "percentage": None,
+    }
+    assert metrics(sample.other_technician) == metrics(sample.admin)
 
 
 def test_report_access_is_restricted_to_administrators(sample: DashboardSample) -> None:

@@ -7,28 +7,48 @@
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css?v=reports-2">
-  <script src="/static/helpdesk.js?v=reports-2" type="module"></script>
+  <link rel="stylesheet" href="/static/helpdesk.css?v=login-prazos">
+  <script src="/static/helpdesk.js?v=login-prazos" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
     <section class="login-credentials" aria-labelledby="login-title">
-      <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
-      <h1 id="login-title" tabindex="-1">Central de chamados</h1>
-      <p class="intro">Entre com sua conta para acessar a central de suporte de TI.</p>
-      <p id="login-error" class="alert alert-danger" role="alert" hidden></p>
+      <img class="login-illustration" src="/static/support-headset.svg" width="412" height="346" alt="">
+      <h1 id="login-title" tabindex="-1">
+        <svg viewBox="0 0 108 84" fill="currentColor" aria-hidden="true">
+          <path transform="rotate(-15 54 42)" fill-rule="evenodd"
+                d="M11 12H97Q102 12 102 17V33A9 9 0 0 0 102 51V67Q102 72 97 72H11Q6 72 6 67V51A9 9 0 0 0 6 33V17Q6 12 11 12ZM32 41L38 35L49 46L72 25L78 32L49 59Z"/>
+        </svg>
+        <span>HelpDesk</span>
+      </h1>
       <form id="login-form" method="post">
-        <div class="mb-3">
-          <label class="form-label" for="email">E-mail</label>
-          <input class="form-control" id="email" name="email" type="email"
-                 autocomplete="username" maxlength="254" required>
+        <div class="login-field">
+          <label class="visually-hidden" for="email">E-mail</label>
+          <svg class="login-symbol" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <path d="m3 6 9 7 9-7"/>
+          </svg>
+          <input id="email" name="email" type="email" autocomplete="username" maxlength="254"
+                 placeholder="E-mail" autocapitalize="none" spellcheck="false" required>
         </div>
-        <div class="mb-4">
-          <label class="form-label" for="password">Senha</label>
-          <input class="form-control" id="password" name="password" type="password"
-                 autocomplete="current-password" maxlength="128" required>
+        <div class="login-field">
+          <label class="visually-hidden" for="password">Senha</label>
+          <svg class="login-symbol" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="10.5" width="17" height="11.5" rx="1.6"/>
+            <path d="M7 10V7a5 5 0 0 1 10 0v3"/>
+          </svg>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 placeholder="Senha" maxlength="128" required>
+          <button id="password-toggle" type="button" aria-controls="password" aria-label="Mostrar senha">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M1 12Q5 5 12 5Q19 5 23 12Q19 19 12 19Q5 19 1 12Z"/>
+              <circle cx="12" cy="12" r="3.5"/>
+              <path class="eye-slash" d="M3 3 21 21"/>
+            </svg>
+          </button>
         </div>
-        <button class="btn btn-primary w-100" type="submit" disabled>Entrar no HelpDesk</button>
+        <p id="login-error" role="alert" hidden></p>
+        <button class="login-submit" type="submit" disabled>Entrar</button>
       </form>
       <noscript>Ative o JavaScript para entrar no HelpDesk.</noscript>
     </section>
@@ -81,6 +101,24 @@
           <p id="overview-message" role="status" hidden></p>
           <button id="overview-retry" class="btn btn-outline-secondary" type="button" hidden>Tentar novamente</button>
           <div id="overview-metrics" class="metrics" hidden></div>
+          <dialog id="sla-dialog" class="operation-dialog" aria-labelledby="sla-dialog-title">
+            <header class="dialog-header">
+              <h2 id="sla-dialog-title">Prazos de SLA</h2>
+              <form method="dialog">
+                <button aria-label="Fechar prazos" autofocus><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+              </form>
+            </header>
+            <div class="dialog-body">
+              <table aria-label="Prazos por prioridade">
+                <thead>
+                  <tr><th scope="col">Prioridade</th><th scope="col">Primeira resposta</th><th scope="col">Resolução</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+              <p>Os dois prazos contam em horas corridas desde a abertura, inclusive nas esperas.
+                O alerta começa quando restam 20% do prazo.</p>
+            </div>
+          </dialog>
           <div id="overview-panels" class="dashboard-grid" hidden>
             <section class="pane">
               <div class="pane-heading dashboard-panel-heading">
@@ -150,6 +188,14 @@
               <strong>Nenhum chamado neste recorte</strong>
               <p>Altere o período ou os filtros para consultar outros chamados.</p>
               <button id="clear-report-filters" class="btn btn-outline-secondary" type="button">Limpar filtros</button>
+            </div>
+          </section>
+          <section id="report-policy" class="pane" hidden>
+            <h2 class="pane-heading">Prazos de SLA</h2>
+            <div class="pane-body">
+              <dl class="policy-list"></dl>
+              <p>Os prazos contam em horas corridas desde a abertura, inclusive durante as esperas.
+                Reabrir o chamado mantém a data inicial. A prioridade atual define os dois prazos.</p>
             </div>
           </section>
         </section>
@@ -334,10 +380,28 @@
                 </div>
               </section>
             </div>
-            <section class="pane detail-side">
-              <h2 class="pane-heading">Dados do chamado</h2>
-              <dl class="pane-body fact-list" id="detail-facts"></dl>
-            </section>
+            <div class="detail-side">
+              <section class="pane">
+                <h2 class="pane-heading">Dados do chamado</h2>
+                <dl class="pane-body fact-list" id="detail-facts"></dl>
+              </section>
+              <section class="pane" id="detail-sla" aria-labelledby="sla-title" hidden>
+                <div class="pane-heading dashboard-panel-heading">
+                  <h2 id="sla-title">Prazos de atendimento</h2>
+                  <span id="sla-state"></span>
+                </div>
+                <div class="pane-body sla-list">
+                  <div id="sla-response"></div>
+                  <div id="sla-resolution"></div>
+                  <details>
+                    <summary>Premissas do SLA</summary>
+                    <p>Os prazos contam em horas corridas desde a abertura, inclusive nas esperas.
+                      A reabertura mantém o prazo original de resolução. Mudar a prioridade recalcula
+                      os dois limites. O alerta começa nos últimos 20% de cada prazo pendente.</p>
+                  </details>
+                </div>
+              </section>
+            </div>
           </div>
         </section>
         <section id="admin-view" hidden>

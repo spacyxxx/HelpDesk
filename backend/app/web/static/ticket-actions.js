@@ -1,5 +1,5 @@
 import { sendJson } from './operation-dialog.js';
-import { priorityLabels } from './tickets.js?v=dashboard';
+import { priorityLabels } from './tickets.js?v=sla';
 
 const transitions = {
   OPEN: [['Iniciar atendimento', 'IN_PROGRESS']],

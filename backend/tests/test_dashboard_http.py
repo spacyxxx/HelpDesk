@@ -25,6 +25,22 @@ async def test_reports_require_administrator_and_validate_filters(client, author
         assert (await client.get(path, headers=admin, params=params)).status_code == 422
 
 
+async def test_sla_policies_match_reports_and_are_only_visible_to_staff(
+    client, authorization,
+) -> None:
+    admin = authorization[UserRole.ADMIN]
+    reports = await client.get("/dashboard/reports", headers=admin)
+    policies = reports.json()["sla_policies"]
+    assert len(policies) == 4
+    for role in (UserRole.TECHNICIAN, UserRole.ADMIN):
+        overview = await client.get("/dashboard/overview", headers=authorization[role])
+        assert overview.status_code == 200
+        assert overview.json()["sla_policies"] == policies
+    employee = await client.get("/dashboard/overview", headers=authorization[UserRole.EMPLOYEE])
+    assert employee.status_code == 200
+    assert "sla_policies" not in employee.json()
+
+
 async def test_dashboard_uses_current_role_with_an_existing_token(
     client, authorization, password,
 ) -> None:
@@ -193,6 +209,8 @@ async def test_overview_updates_tickets_and_internal_activity_on_reassignment(
 
     available = await overview(first)
     assert available["metrics"]["opened"] == before["metrics"]["opened"] + 1
+    for field in ("active", "on_time"):
+        assert available["metrics"]["sla"][field] == before["metrics"]["sla"][field] + 1
     assert activity(available) == ["CREATED"]
 
     async def assign(technician_id: int, current: dict, other: dict) -> tuple[dict, dict]:
@@ -212,9 +230,12 @@ async def test_overview_updates_tickets_and_internal_activity_on_reassignment(
     reassigned, previous = await assign(second_id, second, first)
     assert previous["metrics"]["total"] == before["metrics"]["total"]
     assert previous["metrics"]["by_status"] == before["metrics"]["by_status"]
+    assert previous["metrics"]["sla"] == before["metrics"]["sla"]
     assert reassigned["recent_tickets"][0]["assignee_name"] == "Segunda técnica"
     assert activity(reassigned) == ["REASSIGNED", "ASSIGNED", "NOTE", "CREATED"]
-    assert activity(await overview(employee)) == ["CREATED"]
+    own = await overview(employee)
+    assert activity(own) == ["CREATED"]
+    assert "sla" not in own["metrics"]
 
 
 async def test_overview_limits_rows_and_filters_internal_activity(

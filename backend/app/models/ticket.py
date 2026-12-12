@@ -25,6 +25,32 @@ class TicketStatus(StrEnum):
     CLOSED = "CLOSED"
 
 
+FIRST_RESPONSE_MINUTES = {
+    TicketPriority.LOW: 480,
+    TicketPriority.MEDIUM: 240,
+    TicketPriority.HIGH: 60,
+    TicketPriority.CRITICAL: 15,
+}
+RESOLUTION_MINUTES = {
+    TicketPriority.LOW: 2880,
+    TicketPriority.MEDIUM: 1440,
+    TicketPriority.HIGH: 480,
+    TicketPriority.CRITICAL: 240,
+}
+
+
+def _sla_deadline(minutes: dict[TicketPriority, int]) -> Computed:
+    """Add the priority's minutes to the opening time in UTC, then store the instant."""
+    cases = " ".join(
+        f"WHEN '{priority.value}' THEN {minutes[priority]}" for priority in reversed(TicketPriority)
+    )
+    return Computed(
+        "timezone('UTC', timezone('UTC', created_at) + make_interval(mins => "
+        f"CASE priority {cases} ELSE 0 END))",
+        persisted=True,
+    )
+
+
 class Category(Base):
     __tablename__ = "categories"
 
@@ -71,6 +97,14 @@ class Ticket(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.clock_timestamp()
+    )
+    first_response_due_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        _sla_deadline(FIRST_RESPONSE_MINUTES),
+    )
+    resolution_due_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        _sla_deadline(RESOLUTION_MINUTES),
     )
     first_response_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

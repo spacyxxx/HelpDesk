@@ -5,9 +5,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from ..models import Category, Ticket, TicketPriority, TicketStatus, User, UserRole
+from ..models.ticket import FIRST_RESPONSE_MINUTES, RESOLUTION_MINUTES
 from ..schemas.dashboard import (
-    DailyCount, DashboardOverview, OverviewMetrics, ReportFilters, ReportMetrics,
+    DailyCount, DashboardOverview, OverviewMetrics, ReportFilters, ReportMetrics, SlaMetrics,
+    SlaPolicy,
 )
+from ..schemas.ticket import SlaState
+from .sla import ticket_sla_states
 from .tickets import (
     TicketActionError, TicketErrorReason, list_recent_ticket_activity,
     list_recent_tickets, visible_tickets,
@@ -44,9 +48,15 @@ def _counts_by(key: ColumnElement) -> Select:
 
 
 def get_overview_metrics(
-    session: Session, user: User, *, today: date | None = None,
+    session: Session, user: User, *, today: date | None = None, at: datetime | None = None,
 ) -> OverviewMetrics:
-    visible = visible_tickets(user).with_only_columns(Ticket.status, Ticket.resolved_at).cte()
+    tickets = visible_tickets(user).with_only_columns(Ticket.status, Ticket.resolved_at)
+    show_sla = user.role in (UserRole.ADMIN, UserRole.TECHNICIAN)
+    if show_sla:
+        response, resolution = ticket_sla_states(at)
+        on_time = and_(response == SlaState.ON_TIME, resolution == SlaState.ON_TIME)
+        tickets = tickets.add_columns(on_time.label("on_time"))
+    visible = tickets.cte()
     day = _local_today(today)
     resolved_today = and_(
         _is_resolved(visible.c.status, visible.c.resolved_at),
@@ -60,14 +70,45 @@ def get_overview_metrics(
         func.count().filter(resolved_today).label("resolved_today"),
         _series(_counts_by(visible.c.status)).label("by_status"),
     ).select_from(visible)
-    return OverviewMetrics.model_validate(session.execute(query).mappings().one())
+    if show_sla:
+        active = visible.c.status.in_((
+            TicketStatus.OPEN, TicketStatus.IN_PROGRESS,
+            TicketStatus.WAITING_USER, TicketStatus.WAITING_THIRD_PARTY,
+        ))
+        query = query.add_columns(
+            func.count().filter(active).label("active"),
+            func.count().filter(active, visible.c.on_time).label("on_time"),
+        )
+    row = session.execute(query).mappings().one()
+    metrics = OverviewMetrics.model_validate(row)
+    if show_sla:
+        active_count, compliant = row["active"], row["on_time"]
+        metrics.sla = SlaMetrics(
+            active=active_count,
+            on_time=compliant,
+            percentage=int(100 * compliant / active_count + 0.5) if active_count else None,
+        )
+    return metrics
+
+
+def _sla_policies() -> list[SlaPolicy]:
+    return [
+        SlaPolicy(
+            priority=priority,
+            first_response_minutes=FIRST_RESPONSE_MINUTES[priority],
+            resolution_minutes=RESOLUTION_MINUTES[priority],
+        )
+        for priority in TicketPriority
+    ]
 
 
 def get_dashboard_overview(session: Session, user: User) -> DashboardOverview:
+    metrics = get_overview_metrics(session, user)
     return DashboardOverview(
-        metrics=get_overview_metrics(session, user),
+        metrics=metrics,
         recent_tickets=list_recent_tickets(session, user),
         recent_activity=list_recent_ticket_activity(session, user),
+        sla_policies=_sla_policies() if metrics.sla is not None else None,
     )
 
 
@@ -137,7 +178,7 @@ def get_report_metrics(
         _series(_counts_by(created_day)).label("by_day"),
     ).select_from(filtered)
     row = session.execute(query).mappings().one()
-    report = ReportMetrics.model_validate(row)
+    report = ReportMetrics.model_validate({**row, "sla_policies": _sla_policies()})
     if days is not None and report.by_day:
         counts = {item.day: item.total for item in report.by_day}
         first_day = row["report_day"] - timedelta(days=days - 1)

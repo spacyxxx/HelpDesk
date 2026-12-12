@@ -1,13 +1,15 @@
-import { createTicketList } from './tickets.js?v=dashboard';
-import { createTicketPages } from './ticket-pages.js?v=dashboard';
+import { createTicketList } from './tickets.js?v=sla';
+import { createTicketPages } from './ticket-pages.js?v=sla';
 import { createAdminPages, initials, roleLabels } from './admin.js';
 import { createOperationDialog } from './operation-dialog.js';
-import { createDashboard } from './dashboard.js?v=reports-2';
+import { createDashboard } from './dashboard.js?v=login-prazos';
 
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');
 const errorMessage = document.querySelector('#login-error');
 const submit = form.querySelector('button[type="submit"]');
+const password = document.querySelector('#password');
+const passwordToggle = document.querySelector('#password-toggle');
 const workspace = document.querySelector('#workspace');
 const userName = document.querySelector('#user-name');
 const userRole = document.querySelector('#user-role');
@@ -61,6 +63,13 @@ mobileNavigation.addEventListener('change', () => {
     sidebarToggle.focus();
   }
 });
+
+function setPasswordVisible(visible) {
+  password.type = visible ? 'text' : 'password';
+  passwordToggle.setAttribute('aria-label', visible ? 'Ocultar senha' : 'Mostrar senha');
+}
+
+passwordToggle.addEventListener('click', () => setPasswordVisible(password.type === 'password'));
 
 function showError(message) {
   errorMessage.textContent = message;
@@ -205,7 +214,10 @@ function showWorkspace(profile, token) {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (submit.disabled) return;
   errorMessage.hidden = true;
+  setPasswordVisible(false);
+  passwordToggle.disabled = true;
   const credentials = new FormData(form);
   submit.disabled = true;
   submit.textContent = 'Entrando…';
@@ -246,8 +258,9 @@ form.addEventListener('submit', async (event) => {
   } catch {
     showError('Não foi possível entrar agora. Tente novamente.');
   } finally {
+    passwordToggle.disabled = false;
     submit.disabled = false;
-    submit.textContent = 'Entrar no HelpDesk';
+    submit.textContent = 'Entrar';
   }
 });
 

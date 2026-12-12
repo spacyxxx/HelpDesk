@@ -1,5 +1,5 @@
-import { priorityLabels, ticketBadges } from './tickets.js?v=dashboard';
-import { eventTitles } from './ticket-history.js?v=dashboard';
+import { badge, priorityLabels, ticketBadges, watchSla } from './tickets.js?v=sla';
+import { eventTitles } from './ticket-history.js?v=sla';
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const timestamp = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -17,7 +17,7 @@ const overviewContent = {
     shortcuts: [['Fila de atendimento', 'collection', 'tickets'], ['Atribuídos a mim', 'inbox', 'mine']],
   },
   admin: {
-    description: 'Acompanhe o volume de chamados e a atividade da central.',
+    description: 'Acompanhe o volume de chamados, os prazos e a atividade da central.',
     action: ['Ver chamados', null, 'tickets'],
     shortcuts: [
       ['Gerenciar usuários', 'people', 'users'], ['Gerenciar categorias', 'tags', 'categories'],
@@ -57,6 +57,49 @@ function metric(label, value, name, tone, note) {
   }
   card.append(tileIcon(name, tone), body);
   return card;
+}
+
+function slaMetric({ on_time, active, percentage }, openDeadlines) {
+  const value = percentage === null ? '—' : `${percentage}%`;
+  const note = `${on_time} de ${active} ativos, com ambos os marcos dentro do prazo`;
+  const card = metric('SLA dentro do prazo', value, 'shield-check', 'slate', note);
+  card.classList.add('sla-metric');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sla-deadlines';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-controls', 'sla-dialog');
+  button.append(icon('exclamation-triangle-fill'), 'Prazos');
+  button.addEventListener('click', openDeadlines);
+  card.append(button);
+  return card;
+}
+
+function duration(minutes) {
+  return minutes % 60 ? `${minutes}\u00a0min` : `${minutes / 60}\u00a0h`;
+}
+
+function deadlineRow({ priority, first_response_minutes, resolution_minutes }) {
+  const row = document.createElement('tr');
+  const label = document.createElement('th');
+  label.scope = 'row';
+  label.append(badge(priority, priorityLabels));
+  row.append(label);
+  row.insertCell().textContent = duration(first_response_minutes);
+  row.insertCell().textContent = duration(resolution_minutes);
+  return row;
+}
+
+function policyRow({ priority, first_response_minutes, resolution_minutes }) {
+  const row = document.createElement('div');
+  const term = document.createElement('dt');
+  term.append(badge(priority, priorityLabels));
+  const response = document.createElement('dd');
+  response.textContent = `Primeira resposta · ${duration(first_response_minutes)}`;
+  const resolution = document.createElement('dd');
+  resolution.textContent = `Resolução · ${duration(resolution_minutes)}`;
+  row.append(term, response, resolution);
+  return row;
 }
 
 function ticketRow(ticket, openDetail, role) {
@@ -230,6 +273,8 @@ export function createDashboard(request, actions) {
   const overviewMessage = document.querySelector('#overview-message');
   const overviewRetry = document.querySelector('#overview-retry');
   const overviewMetrics = document.querySelector('#overview-metrics');
+  const slaDialog = document.querySelector('#sla-dialog');
+  const deadlineRows = slaDialog.querySelector('tbody');
   const overviewPanels = document.querySelector('#overview-panels');
   const overviewAction = document.querySelector('#overview-action');
   const ticketRows = document.querySelector('#overview-ticket-rows');
@@ -241,6 +286,8 @@ export function createDashboard(request, actions) {
   const reportMetrics = document.querySelector('#report-metrics');
   const reportData = document.querySelector('#report-data');
   const reportEmpty = document.querySelector('#report-empty');
+  const reportPolicy = document.querySelector('#report-policy');
+  const policyList = reportPolicy.querySelector('.policy-list');
   const reportMessage = document.querySelector('#reports-message');
   const reportRetry = document.querySelector('#reports-retry');
   const reportCategory = reportFilters.elements.category_id;
@@ -266,6 +313,22 @@ export function createDashboard(request, actions) {
     return response.json();
   }
 
+  function renderOverviewMetrics({ metrics, sla_policies }) {
+    const restoreFocus = overviewMetrics.contains(document.activeElement);
+    overviewMetrics.replaceChildren(
+      metric('Abertos', metrics.opened, 'inbox', 'blue'),
+      metric('Em andamento', metrics.in_progress, 'clock', 'amber'),
+      metric('Resolvidos hoje', metrics.resolved_today, 'check2-circle', 'green'),
+      metrics.sla
+        ? slaMetric(metrics.sla, () => {
+            deadlineRows.replaceChildren(...sla_policies.map(deadlineRow));
+            slaDialog.showModal();
+          })
+        : metric('Meus chamados', metrics.total, 'ticket-perforated', 'slate'),
+    );
+    if (restoreFocus) overviewMetrics.querySelector('.sla-deadlines')?.focus({ preventScroll: true });
+  }
+
   async function loadOverview() {
     const signal = newSignal();
     overviewMetrics.hidden = overviewPanels.hidden = overviewRetry.hidden = true;
@@ -279,16 +342,10 @@ export function createDashboard(request, actions) {
         return;
       }
       if (!response.ok) throw new Error('Falha ao consultar indicadores');
-      const { metrics, recent_tickets: tickets, recent_activity: events } = await response.json();
+      const data = await response.json();
       if (signal.aborted) return;
-      overviewMetrics.replaceChildren(
-        metric('Abertos', metrics.opened, 'inbox', 'blue'),
-        metric('Em andamento', metrics.in_progress, 'clock', 'amber'),
-        metric('Resolvidos hoje', metrics.resolved_today, 'check2-circle', 'green'),
-        user.role === 'employee'
-          ? metric('Meus chamados', metrics.total, 'ticket-perforated', 'slate')
-          : metric('SLA dentro do prazo', '—', 'shield-check', 'slate', 'Aguardando integração do SLA'),
-      );
+      const { metrics, recent_tickets: tickets, recent_activity: events } = data;
+      renderOverviewMetrics(data);
       ticketRows.replaceChildren(...tickets.map((ticket) => ticketRow(ticket, actions.detail, user.role)));
       document.querySelector('#overview-tickets-table').hidden = tickets.length === 0;
       document.querySelector('#overview-tickets-empty').hidden = tickets.length > 0;
@@ -300,6 +357,14 @@ export function createDashboard(request, actions) {
       document.querySelector('#overview-activity-empty').hidden = events.length > 0;
       overviewMessage.hidden = true;
       overviewMetrics.hidden = overviewPanels.hidden = false;
+      if (metrics.sla) {
+        watchSla(signal, async () => {
+          const current = await get('/dashboard/overview', signal);
+          if (signal.aborted) return false;
+          renderOverviewMetrics(current);
+          return Boolean(current.metrics.sla);
+        });
+      }
     } catch {
       if (signal.aborted) return;
       overviewMessage.textContent = 'Não foi possível carregar a visão geral.';
@@ -340,6 +405,8 @@ export function createDashboard(request, actions) {
     reportMetrics.hidden = false;
     reportData.hidden = report.total === 0;
     reportEmpty.hidden = report.total > 0;
+    policyList.replaceChildren(...report.sla_policies.map(policyRow));
+    reportPolicy.hidden = false;
     reportMessage.hidden = true;
     if (!report.total) return;
 
@@ -369,6 +436,7 @@ export function createDashboard(request, actions) {
       if (!value) query.delete(key);
     }
     reportMetrics.hidden = reportData.hidden = reportEmpty.hidden = reportRetry.hidden = true;
+    reportPolicy.hidden = true;
     reportMessage.textContent = 'Carregando relatórios…';
     reportMessage.hidden = false;
     try {
@@ -404,6 +472,8 @@ export function createDashboard(request, actions) {
 
   function hide() {
     controller?.abort();
+    slaDialog.close();
+    deadlineRows.replaceChildren();
     destroyCharts();
     overview.hidden = reports.hidden = true;
   }
@@ -447,6 +517,8 @@ export function createDashboard(request, actions) {
       reportFilters.reset();
       reportCategory.options.length = 1;
       reportTechnician.options.length = 2;
+      policyList.replaceChildren();
+      reportPolicy.hidden = true;
       for (const node of [overviewMetrics, ticketRows, activity, extraActivity, reportMetrics, reportData]) {
         node.replaceChildren();
       }

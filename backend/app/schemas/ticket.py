@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -52,11 +53,29 @@ class TicketListItem(TicketSummary):
     updated_at: datetime
 
 
+class SlaState(StrEnum):
+    ON_TIME = "ON_TIME"
+    AT_RISK = "AT_RISK"
+    BREACHED = "BREACHED"
+
+
+class SlaMilestone(BaseModel):
+    due_at: datetime
+    state: SlaState
+
+
+class TicketSla(BaseModel):
+    state: SlaState
+    first_response: SlaMilestone
+    resolution: SlaMilestone
+
+
 class TicketDetail(TicketListItem):
     description: str
     first_response_at: datetime | None
     resolved_at: datetime | None
     solution: str | None
+    sla: TicketSla | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class StaffTicketDetail(TicketDetail):

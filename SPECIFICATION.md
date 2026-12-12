@@ -200,7 +200,9 @@ O backend aplica o recorte de acesso antes de agregar ou listar dados. A API de 
 | Meus chamados | Total de chamados abertos pelo funcionário, em qualquer status. O cartão aparece no perfil de funcionário. |
 | Chamados recentes | Até sete chamados ordenados por `created_at` decrescente, com desempate pelo ID decrescente. |
 | Atividades recentes | Até 16 entradas do histórico em ordem decrescente de data, com desempate determinístico por ID e tipo. O painel mostra as quatro primeiras e permite expandir as demais. Atribuições, diagnósticos e notas internas seguem a regra do histórico. |
-| SLA dentro do prazo | Cartão para técnico e administrador. Após a integração da Semana 7, representa a porcentagem dos chamados ativos autorizados com os dois marcos dentro do prazo, segundo a política aprovada. Quando o denominador for zero, exibe `—`. |
+| SLA dentro do prazo | Cartão para técnico e administrador. Representa a porcentagem dos chamados ativos autorizados com os dois marcos dentro do prazo, segundo a política da seção 9. Quando o denominador for zero, exibe `—`. |
+
+O cartão de SLA mantém o percentual e a contagem visíveis e inclui o botão **PRAZOS**. Ao abrir a janela, técnicos e administradores consultam os limites de primeira resposta e de resolução das quatro prioridades. A consulta usa a mesma política dos relatórios, com as permissões de acesso a Relatórios preservadas.
 
 ### Filtros dos relatórios
 
@@ -222,7 +224,7 @@ O backend aplica o recorte de acesso antes de agregar ou listar dados. A API de 
 | Chamados por técnico | Contagem por `assignee_id`, com um grupo para **Sem responsável**. Técnicos com nomes iguais permanecem em grupos distintos pelo ID. Gráfico de barras. |
 | Aberturas por dia | Contagem por dia local de `created_at`, em ordem crescente de data. No intervalo fixo com resultados, dias sem aberturas contam zero. Em **Todo o período**, a série contém os dias com aberturas. Gráfico de linha. |
 
-Um recorte vazio retorna contagens zero, média ausente e séries vazias. As somas das distribuições por status, categoria, prioridade, técnico e dia conferem com o total filtrado. A API usa apenas registros reais do PostgreSQL. Os prazos e indicadores de SLA dependem da política da Semana 7, e a exportação de relatórios segue como funcionalidade secundária.
+Um recorte vazio retorna contagens zero, média ausente e séries vazias. As somas das distribuições por status, categoria, prioridade, técnico e dia conferem com o total filtrado. A API usa apenas registros reais do PostgreSQL. A tabela **Prazos de SLA** apresenta as quatro prioridades da seção 9, inclusive quando o filtro não encontra chamados. A exportação de relatórios segue como funcionalidade secundária.
 
 ### Exemplo de conferência
 
@@ -230,9 +232,9 @@ Considere cinco chamados abertos no mesmo dia local, um `OPEN`, um `IN_PROGRESS`
 
 ## 9. SLA
 
-Implementar políticas de nível de serviço por prioridade.
+### Prazos aprovados
 
-Utilizar inicialmente os seguintes valores ilustrativos, sujeitos à aprovação antes da implementação:
+Cada chamado tem dois vencimentos independentes, gravados em `tickets.first_response_due_at` para a primeira resposta e `tickets.resolution_due_at` para a resolução. Ambos começam na abertura original (`created_at`) e usam a prioridade atual.
 
 | Prioridade | Primeira resposta | Resolução |
 | --- | --- | --- |
@@ -241,13 +243,42 @@ Utilizar inicialmente os seguintes valores ilustrativos, sujeitos à aprovação
 | MEDIUM | 4 horas | 24 horas |
 | LOW | 8 horas | 48 horas |
 
-Inicialmente, considerar horas corridas.
+### Contagem e ciclo do chamado
 
-Preparar o desenho da funcionalidade para possível evolução futura com horário comercial e feriados.
+- Some a duração de cada marco a `created_at` em horas corridas, incluindo noites, fins de semana e feriados. Por exemplo, 24 horas equivalem a 1.440 minutos de tempo decorrido. Use instantes com fuso horário, sem arredondar as comparações. O calendário comercial fica para uma evolução futura.
+- Cada chamado começa com prioridade `MEDIUM`. Ao alterar a prioridade, recalcule **ambos os vencimentos** a partir da abertura, inclusive para marcos já cumpridos. As datas dos atendimentos e o histórico permanecem intactos. A nova prioridade pode mudar a classificação de uma resposta ou resolução passada.
+- Aplique a mesma regra aos chamados existentes, usando a abertura, a prioridade e as datas já registradas. A data de implantação do SLA não reinicia a contagem.
 
-Definir antes da implementação o comportamento dos prazos durante estados de espera, fechamento e reabertura.
+| Ação ou transição | Efeito nos prazos |
+| --- | --- |
+| Atribuir, reatribuir, comentar, registrar nota ou diagnóstico | Preserva os dois prazos. Essas ações, por si só, não registram a primeira resposta. |
+| Assumir o chamado ou iniciar o atendimento atribuído | A primeira entrada em `IN_PROGRESS` grava `first_response_at`. A resolução continua contando desde a abertura. |
+| Aguardar usuário ou terceiro e retomar o atendimento | A contagem continua em `WAITING_USER` e `WAITING_THIRD_PARTY`. A retomada preserva a primeira resposta. |
+| Resolver | A entrada em `RESOLVED` grava `resolved_at`. O tempo até a confirmação do solicitante não altera o resultado enquanto o chamado permanecer resolvido. |
+| Fechar | `CLOSED` é definitivo. A primeira resposta, a data da solução e os vencimentos são preservados. |
+| Reabrir | A volta de `RESOLVED` para `IN_PROGRESS` preserva a primeira resposta e limpa a resolução atual. O prazo de resolução volta a ser avaliado desde a abertura, incluindo o tempo que o chamado passou resolvido. Pode estar vencido já na reabertura. A solução anterior fica no histórico. |
 
-Identificar chamados dentro do prazo, próximos do vencimento e com SLA violado.
+### Classificação dos marcos e indicador
+
+Para cada marco, compare o vencimento com a data registrada (`first_response_at` ou `resolved_at`). Se o marco estiver pendente, use o instante atual. Confira os dois marcos com o mesmo instante de referência.
+
+| Situação | Regra por marco |
+| --- | --- |
+| Violado | O instante comparado é posterior ao vencimento. |
+| Próximo do vencimento | O marco está pendente e restam entre 0% e 20% da duração, inclusive. |
+| Dentro do prazo | O marco foi cumprido até o vencimento, inclusive, ou ainda restam mais de 20% da duração. |
+
+A situação do chamado é a mais grave entre os dois marcos. Uma primeira resposta atrasada mantém o chamado como violado mesmo que a resolução ocorra no prazo, considerando a mesma prioridade.
+
+O cartão **SLA dentro do prazo** segue o recorte de acesso da seção 8. O denominador inclui os chamados visíveis em `OPEN`, `IN_PROGRESS`, `WAITING_USER` e `WAITING_THIRD_PARTY`. O numerador inclui somente os ativos com os dois marcos **Dentro do prazo**. Chamados em alerta permanecem no denominador. Exiba o percentual arredondado ao inteiro mais próximo ou `—` quando não houver ativos.
+
+No detalhe, **Prazos de atendimento** mostra a situação geral e, para cada marco, o vencimento, a data do registro quando disponível e a situação. Administradores e técnicos veem o painel apenas nos chamados a que têm acesso. O técnico pode consultar o SLA na fila disponível antes de assumir o chamado. O acesso ao diagnóstico e às notas internas continua restrito. O funcionário mantém o cartão **Meus chamados** e não recebe os dados de SLA.
+
+### Exemplos para conferência
+
+- Um chamado crítico aberto às 09:00 entra em alerta de primeira resposta às 09:12. Um atendimento iniciado exatamente às 09:15 cumpre o prazo. A resolução entra em alerta às 12:12 e vence às 13:00. Se o chamado for resolvido às 12:30 e reaberto às 13:01, a resolução já estará atrasada.
+- Um chamado médio aberto às 09:00 e atendido às 09:20 cumpriu o prazo inicial. Se a prioridade mudar para crítica, o novo limite de resposta será 09:15 e a primeira resposta passará a constar como violada.
+- Entre quatro chamados ativos, dois dentro do prazo, um próximo do vencimento e um violado resultam em **50%** no cartão.
 
 ## 10. Notificações
 
@@ -270,6 +301,8 @@ E-mail e outros canais externos ficam como evoluções futuras.
 ## 11. Interface visual
 
 O HelpDesk deverá possuir aparência de um software SaaS profissional e moderno.
+
+O frontend em `helpdesk-prototipo` permanece como referência visual, com os ajustes aprovados para o login e o cartão de SLA. O login segue a imagem fornecida pelo usuário, com fundo azul-marinho, headset, marca HelpDesk, campos de e-mail e senha com ícones e botão **Entrar**. A composição centralizada adapta-se ao computador e ao celular. O controle de visibilidade da senha começa com a senha oculta e volta a ocultá-la ao enviar o formulário.
 
 Diretrizes:
 
