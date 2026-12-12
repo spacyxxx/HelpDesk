@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import and_, case, exists, literal, or_, select, union_all
+from sqlalchemy import and_, case, exists, inspect, literal, or_, select, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -29,9 +29,17 @@ _EVENT_KINDS = {
 }
 
 
-def notify_activity(
+def record_and_notify(
     session: Session, ticket: Ticket, activity: TicketEvent | TicketComment,
 ) -> None:
+    """Persist a new activity and its notifications in the caller's transaction."""
+    # A stored activity already went through delivery, even if nobody qualified.
+    # Recomputing its audience after a reassignment would notify the wrong users.
+    if inspect(activity).has_identity:
+        return
+    session.add(activity)
+    session.flush()
+
     if isinstance(activity, TicketComment):
         if activity.visibility != TicketCommentVisibility.PUBLIC:
             return

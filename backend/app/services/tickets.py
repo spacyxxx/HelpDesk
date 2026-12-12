@@ -35,7 +35,7 @@ from ..schemas.ticket import (
     TicketStatusChange,
 )
 from .categories import CategoryNotFound
-from .notification_delivery import notify_activity
+from .notification_delivery import record_and_notify
 from .sla import ticket_sla, ticket_sla_states
 
 _TRANSITIONS = {
@@ -387,9 +387,7 @@ def _create_comment(
         content=data.content,
         visibility=visibility,
     )
-    session.add(comment)
-    session.flush()
-    notify_activity(session, ticket, comment)
+    record_and_notify(session, ticket, comment)
     result = _comment_response(comment, user.name, user.role)
     session.commit()
     return result
@@ -435,9 +433,7 @@ def _record_event(
         previous_values=previous,
         new_values=current,
     )
-    session.add(event)
-    session.flush()
-    notify_activity(session, ticket, event)
+    record_and_notify(session, ticket, event)
 
 
 def _require_active_ticket(ticket: Ticket) -> None:
