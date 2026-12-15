@@ -24,8 +24,20 @@ from app.services.users import create_user
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def upgrade_test_database(engine: Engine, revision: str = "head") -> None:
+    database = engine.url.database
+    if not database or not database.startswith("helpdesk_test_"):
+        raise ValueError("A migração de teste exige um banco temporário.")
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", revision],
+        cwd=ROOT,
+        env={**os.environ, "POSTGRES_DB": database},
+        check=True,
+    )
+
+
 @contextmanager
-def migrated_test_database() -> Iterator[Engine]:
+def migrated_test_database(revision: str = "head") -> Iterator[Engine]:
     url = Settings().database_url
     name = f"helpdesk_test_{uuid4().hex}"
     admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
@@ -34,12 +46,7 @@ def migrated_test_database() -> Iterator[Engine]:
             connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
         engine = create_engine(url.set(database=name))
         try:
-            subprocess.run(
-                [sys.executable, "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"],
-                cwd=ROOT,
-                env={**os.environ, "POSTGRES_DB": name},
-                check=True,
-            )
+            upgrade_test_database(engine, revision)
             yield engine
         finally:
             engine.dispose()
