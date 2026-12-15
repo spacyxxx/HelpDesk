@@ -221,7 +221,24 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   overflow-y: auto;
 }
 
-.sidebar .brand { margin: 0 9px 36px; }
+.brand-row { display: flex; align-items: center; gap: 8px; margin-bottom: 32px; }
+.brand-row .brand { margin: 0; gap: 8px; letter-spacing: -.035em; }
+.brand-row .brand-mark { width: 36px; height: 36px; }
+.page-back {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 21px;
+}
+.page-back:enabled:hover { color: var(--blue-dark); background: var(--blue-light); }
+.page-back:disabled { color: #94a3b8; }
+.topbar .page-back { display: none; }
 .nav-label { margin: 24px 12px 8px; text-transform: uppercase; letter-spacing: .075em; color: #64748b; font-size: 12px; font-weight: 650; }
 
 .sidebar .nav-link {
@@ -250,7 +267,6 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   background: var(--surface);
 }
 
-.global-search { position: relative; width: min(100%, 440px); min-width: 0; }
 .mobile-toggle {
   display: none;
   flex: 0 0 44px;
@@ -260,16 +276,6 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
-}
-.global-search input { padding-left: 2.65rem; background: #f6f8fc; border-color: var(--line); }
-.global-search button {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2.5rem;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 18px;
 }
 #notification-bell {
   position: relative;
@@ -1145,17 +1151,16 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
     padding: 1rem;
     box-shadow: 0 14px 26px #17274455;
   }
-  .sidebar .brand { margin-bottom: 1rem; }
+  .brand-row { margin: 0 8px 1rem; }
+  .brand-row .page-back { display: none; }
+  .topbar .page-back { display: inline-grid; }
   .mobile-toggle { display: inline-grid; }
-  .global-search { flex: 1; width: auto; }
 }
 
 @media (max-width: 700px) {
   .topbar { padding: 11px 13px; gap: 8px; }
   .profile summary { min-width: 44px; justify-content: center; }
   .profile summary > span:nth-child(2), .profile summary::after { display: none; }
-  .global-search .form-control { padding: .5rem 44px .5rem 9px; font-size: 16px; }
-  .global-search button { inset: 0 0 0 auto; width: 44px; }
   .ticket-detail-link { min-height: 44px; }
   .ticket-panel .btn, .actions .btn, .admin-row .btn { min-height: 44px; }
   .page-heading-actions > .btn { width: 100%; }

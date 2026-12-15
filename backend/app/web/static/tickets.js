@@ -94,8 +94,6 @@ export function createTicketList(request, onShowList, openDetail) {
   const title = document.querySelector('#ticket-title');
   const description = document.querySelector('#ticket-description');
   const form = document.querySelector('#ticket-filters');
-  const globalSearch = document.querySelector('#global-search');
-  const globalQuery = document.querySelector('#global-query');
   const category = document.querySelector('#ticket-category');
   const rows = document.querySelector('#ticket-rows');
   const message = document.querySelector('#ticket-message');
@@ -107,6 +105,7 @@ export function createTicketList(request, onShowList, openDetail) {
 
   let categories;
   let controller;
+  let currentView;
   let queue;
   let offset;
   let filters;
@@ -156,6 +155,7 @@ export function createTicketList(request, onShowList, openDetail) {
         for (const [id, name] of categories) {
           category.add(new Option(name, id));
         }
+        category.value = filters.get('category_id') ?? '';
       }
 
       const visibleTickets = tickets.slice(0, PAGE_SIZE);
@@ -189,6 +189,7 @@ export function createTicketList(request, onShowList, openDetail) {
   }
 
   function configureView(view) {
+    currentView = view;
     queue = view.queue;
     title.textContent = view.title;
     description.textContent = descriptions[view.title];
@@ -200,16 +201,22 @@ export function createTicketList(request, onShowList, openDetail) {
       }
     }
     form.reset();
-    globalSearch.reset();
     offset = 0;
     filters = new URLSearchParams();
   }
 
-  function selectView(view) {
-    onShowList();
+  function selectView(view, saved) {
+    onShowList(view.queue);
     configureView(view);
     title.focus();
-    applyFilters();
+    if (saved) {
+      offset = saved.offset;
+      filters = saved.filters;
+      for (const [name, value] of filters) form.elements.namedItem(name).value = value;
+      load();
+    } else {
+      applyFilters();
+    }
   }
 
   function viewButton(view, label, className) {
@@ -233,16 +240,8 @@ export function createTicketList(request, onShowList, openDetail) {
     event.preventDefault();
     applyFilters();
   });
-  globalSearch.addEventListener('submit', (event) => {
-    event.preventDefault();
-    onShowList();
-    title.focus();
-    form.elements.namedItem('q').value = globalQuery.value;
-    applyFilters();
-  });
   document.querySelector('#clear-ticket-filters').addEventListener('click', () => {
     form.reset();
-    globalSearch.reset();
     applyFilters();
   });
   function loadFromControl(change = 0) {
@@ -274,8 +273,13 @@ export function createTicketList(request, onShowList, openDetail) {
     pause() {
       controller?.abort();
     },
+    snapshot() {
+      const view = currentView;
+      const saved = { offset, filters };
+      return () => selectView(view, saved);
+    },
     resume() {
-      onShowList();
+      onShowList(queue);
       title.focus();
       load();
     },

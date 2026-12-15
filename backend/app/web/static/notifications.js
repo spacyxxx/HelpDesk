@@ -216,8 +216,10 @@ export function createNotifications(request, openDetail) {
       timer = setInterval(poll, 30000);
       document.addEventListener('visibilitychange', poll);
     },
-    show() {
+    get showingRead() { return read; },
+    show(showRead = false) {
       cancel();
+      read = showRead;
       view.hidden = false;
       summary.textContent = 'Carregando avisos…';
       heading.focus();

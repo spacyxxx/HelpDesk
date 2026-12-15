@@ -1,9 +1,9 @@
-import { createTicketList } from './tickets.js?v=sla';
-import { createTicketPages } from './ticket-pages.js?v=sla-badges';
+import { createTicketList } from './tickets.js?v=nav2';
+import { createTicketPages } from './ticket-pages.js?v=nav2';
 import { createAdminPages, initials, roleLabels } from './admin.js';
 import { createOperationDialog } from './operation-dialog.js';
 import { createDashboard } from './dashboard.js?v=reports';
-import { createNotifications } from './notifications.js?v=hud1';
+import { createNotifications } from './notifications.js?v=nav2';
 
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');
@@ -25,7 +25,37 @@ const reportsNav = document.querySelector('#reports-nav');
 const notificationsNav = document.querySelector('#notifications-nav');
 const mobileNavigation = window.matchMedia('(max-width: 880px)');
 let accessToken;
-let detailOrigin;
+const backButtons = document.querySelectorAll('.page-back');
+const previousPages = [];
+let currentPage;
+
+function updateBackButtons() {
+  for (const button of backButtons) button.disabled = previousPages.length === 0;
+}
+
+function visit(key, restore) {
+  if (currentPage && currentPage.key !== key) {
+    if (currentPage.key.startsWith('list:')) currentPage.restore = ticketList.snapshot();
+    if (currentPage.key === 'notifications') {
+      const read = notifications.showingRead;
+      currentPage.restore = () => showNotifications(read);
+    }
+    previousPages.push(currentPage);
+  }
+  currentPage = { key, restore };
+  updateBackButtons();
+}
+
+function goBack() {
+  const previous = previousPages.pop();
+  if (!previous) return;
+  setSidebarOpen(false);
+  profileMenu.open = false;
+  currentPage = undefined;
+  previous.restore();
+}
+
+for (const button of backButtons) button.addEventListener('click', goBack);
 
 function setSidebarOpen(open) {
   workspace.classList.toggle('menu-open', open);
@@ -80,6 +110,9 @@ function showError(message) {
 
 function closeWorkspace(message) {
   accessToken = undefined;
+  previousPages.length = 0;
+  currentPage = undefined;
+  updateBackButtons();
   dialog.close();
   dashboard.stop();
   notifications.stop();
@@ -111,25 +144,32 @@ async function request(path, options = {}) {
 }
 
 const dialog = createOperationDialog();
-const notifications = createNotifications(request, (id) => openDetail(id, 'notifications'));
+const notifications = createNotifications(request, openDetail);
 const adminPages = createAdminPages(request, dialog, () => ticketList.invalidateCategories(), () => {
   closeWorkspace('Seu cadastro foi atualizado. Entre novamente para continuar.');
 });
 const ticketPages = createTicketPages(request, dialog, () => {
-  if (detailOrigin === 'overview') showDashboard('overview');
-  else if (detailOrigin === 'notifications') showNotifications();
-  else ticketList.resume();
+  const previous = previousPages.at(-1)?.key;
+  if (previous?.startsWith('list:') || (currentPage.key !== 'opening' && previous)) {
+    goBack();
+  } else {
+    currentPage = undefined;
+    ticketList.resume();
+  }
+}, (publicId) => {
+  // Replace the submitted form so Back cannot reopen it.
+  currentPage = undefined;
+  openDetail(publicId, 'Chamado aberto com sucesso.');
 });
-const ticketList = createTicketList(request, () => {
+const ticketList = createTicketList(request, (queue) => {
+  visit('list:' + queue);
   hideDashboardAndNotifications();
   adminPages.hide();
   ticketPages.hide();
   listView.hidden = false;
-}, (publicId) => {
-  openDetail(publicId, 'list');
-});
+}, openDetail);
 const dashboard = createDashboard(request, {
-  detail: (publicId) => openDetail(publicId, 'overview'),
+  detail: openDetail,
   open: openTicketForm,
   tickets: () => ticketList.show(),
   allTickets: () => ticketList.show('all'),
@@ -139,6 +179,7 @@ const dashboard = createDashboard(request, {
   reports: () => showDashboard('reports'),
   unavailable() {
     overviewNav.hidden = reportsNav.hidden = true;
+    currentPage = undefined;
     ticketList.show();
   },
 });
@@ -158,6 +199,7 @@ function hideTicketViews() {
 }
 
 function showDashboard(page) {
+  visit(page, () => showDashboard(page));
   hideTicketViews();
   adminPages.hide();
   hideDashboardAndNotifications();
@@ -171,45 +213,57 @@ function showDashboard(page) {
   }
 }
 
-function showNotifications() {
+function showNotifications(read = false) {
+  visit('notifications');
   profileMenu.open = false;
   hideDashboardAndNotifications();
   hideTicketViews();
   adminPages.hide();
   document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
   notificationsNav.setAttribute('aria-current', 'page');
-  notifications.show();
+  notifications.show(read);
 }
 
 function showAdmin(section) {
+  visit(section, () => showAdmin(section));
   hideDashboardAndNotifications();
   hideTicketViews();
   document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
   adminPages.show(section);
 }
 
-function openDetail(publicId, origin) {
-  detailOrigin = origin;
+function openDetail(publicId, success = '') {
+  visit('detail:' + publicId, () => openDetail(publicId));
+  adminPages.hide();
   hideDashboardAndNotifications();
   hideTicketViews();
-  if (origin === 'overview') overviewNav.setAttribute('aria-current', 'page');
-  if (origin === 'notifications') notificationsNav.setAttribute('aria-current', 'page');
-  document.querySelector('#ticket-detail [data-back-to-tickets]').textContent =
-    origin === 'notifications' ? '← Voltar às notificações' : '← Voltar à lista';
-  ticketPages.openDetail(publicId);
+  const previous = previousPages.at(-1)?.key;
+  document.querySelector('#ticket-navigation [aria-current]')?.removeAttribute('aria-current');
+  if (previous === 'overview') overviewNav.setAttribute('aria-current', 'page');
+  if (previous === 'notifications') notificationsNav.setAttribute('aria-current', 'page');
+  if (previous?.startsWith('list:')) {
+    const queue = previous.slice('list:'.length);
+    document.querySelector(`#ticket-navigation [data-queue="${queue}"]`)?.setAttribute('aria-current', 'page');
+  }
+  let label = '← Voltar à lista';
+  if (previous === 'notifications') label = '← Voltar às notificações';
+  else if (previous === 'overview') label = '← Voltar à visão geral';
+  else if (previous && !previous.startsWith('list:')) label = '← Voltar';
+  document.querySelector('#ticket-detail [data-back-to-tickets]').textContent = label;
+  ticketPages.openDetail(publicId, success);
 }
 
 function openTicketForm() {
-  detailOrigin = 'list';
-  document.querySelector('#ticket-detail [data-back-to-tickets]').textContent = '← Voltar à lista';
+  visit('opening', openTicketForm);
+  adminPages.hide();
   hideDashboardAndNotifications();
   hideTicketViews();
   ticketPages.openForm();
 }
 
 overviewNav.addEventListener('click', () => showDashboard('overview'));
-notificationsNav.addEventListener('click', showNotifications);
-document.querySelector('#notification-bell').addEventListener('click', showNotifications);
+notificationsNav.addEventListener('click', () => showNotifications());
+document.querySelector('#notification-bell').addEventListener('click', () => showNotifications());
 reportsNav.addEventListener('click', () => showDashboard('reports'));
 for (const button of document.querySelectorAll('[data-open-ticket]')) {
   button.addEventListener('click', openTicketForm);

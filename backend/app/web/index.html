@@ -7,8 +7,8 @@
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css?v=hud1">
-  <script src="/static/helpdesk.js?v=hud1" type="module"></script>
+  <link rel="stylesheet" href="/static/helpdesk.css?v=nav2">
+  <script src="/static/helpdesk.js?v=nav2" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
@@ -53,7 +53,12 @@
   <div id="workspace" class="workspace" hidden>
     <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>
     <aside id="workspace-sidebar" class="sidebar">
-      <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
+      <div class="brand-row">
+        <button type="button" class="page-back" aria-label="Voltar" title="Voltar" disabled>
+          <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        </button>
+        <p class="brand"><img class="brand-mark" src="/static/helpdesk.svg" alt=""> HelpDesk</p>
+      </div>
       <p class="nav-label">Atendimento</p>
       <button id="overview-nav" class="nav-link" type="button"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Visão geral</button>
       <nav id="ticket-navigation" aria-label="Filas de chamados"></nav>
@@ -75,11 +80,9 @@
                 aria-label="Abrir menu" aria-controls="workspace-sidebar" aria-expanded="false">
           <span aria-hidden="true" class="bi bi-list"></span>
         </button>
-        <form id="global-search" class="global-search" role="search" aria-label="Busca global">
-          <label class="visually-hidden" for="global-query">Buscar por título ou código</label>
-          <input class="form-control" id="global-query" type="search" maxlength="100" placeholder="Buscar">
-          <button type="submit" aria-label="Buscar chamados"><i class="bi bi-search" aria-hidden="true"></i></button>
-        </form>
+        <button type="button" class="page-back" aria-label="Voltar" title="Voltar" disabled>
+          <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        </button>
         <button id="notification-bell" type="button" aria-label="Notificações">
           <i class="bi bi-bell" aria-hidden="true"></i>
           <span class="bell-count" aria-hidden="true" hidden></span>

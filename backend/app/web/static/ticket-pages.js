@@ -41,7 +41,7 @@ function fact(label, value) {
   return row;
 }
 
-export function createTicketPages(request, dialog, backToList) {
+export function createTicketPages(request, dialog, backToList, onCreated) {
   const opening = document.querySelector('#ticket-opening');
   const openingTitle = document.querySelector('#opening-title');
   const form = document.querySelector('#ticket-opening-form');
@@ -298,7 +298,7 @@ export function createTicketPages(request, dialog, backToList) {
       }
       const ticket = await response.json();
       if (!signal.aborted) {
-        openDetail(ticket.public_id, 'Chamado aberto com sucesso.');
+        onCreated(ticket.public_id);
       }
     } catch {
       if (!signal.aborted) {
