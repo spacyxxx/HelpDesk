@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: helpdesk_demo
+      POSTGRES_USER: helpdesk
+      POSTGRES_PASSWORD: ${DEMO_PASSWORD:?Execute scripts/demo.py}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  backend:
+    build: ./backend
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: helpdesk_demo
+      POSTGRES_USER: helpdesk
+      POSTGRES_PASSWORD: ${DEMO_PASSWORD:?Execute scripts/demo.py}
+      JWT_SECRET: ${DEMO_SECRET:?Execute scripts/demo.py}
+      HELPDESK_DEMO: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DEMO_PORT:?Execute scripts/demo.py}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+volumes:
+  postgres_data:

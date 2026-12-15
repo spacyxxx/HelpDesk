@@ -42,3 +42,4 @@ Thumbs.db
 # Arquivos internos de controle e IA
 AGENTS.md
 PROGRESS.md
+/.helpdesk-demo.env

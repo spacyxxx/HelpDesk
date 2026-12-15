@@ -290,25 +290,39 @@ function showWorkspace(profile, token) {
   showDashboard('overview');
 }
 
-form.addEventListener('submit', async (event) => {
+form.addEventListener('submit', (event) => {
   event.preventDefault();
+  signIn();
+});
+
+const demoButtons = document.querySelectorAll('[data-demo] .demo-access button');
+for (const button of demoButtons) {
+  button.addEventListener('click', () => signIn(button.dataset.role));
+}
+
+async function signIn(role) {
   if (submit.disabled) return;
   errorMessage.hidden = true;
   setPasswordVisible(false);
   passwordToggle.disabled = true;
   const credentials = new FormData(form);
   submit.disabled = true;
+  for (const button of demoButtons) button.disabled = true;
   submit.textContent = 'Entrando…';
   try {
-    const response = await fetch('/auth/login', {
+    const response = await fetch(role ? '/auth/demo/' + role : '/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: role ? undefined : JSON.stringify({
         email: credentials.get('email').trim(),
         password: credentials.get('password'),
       }),
     });
 
+    if (role && !response.ok) {
+      showError('Perfil indisponível. Escolha outro perfil ou restaure a demo.');
+      return;
+    }
     if (response.status === 401) {
       showError('E-mail ou senha inválidos.');
       return;
@@ -338,9 +352,10 @@ form.addEventListener('submit', async (event) => {
   } finally {
     passwordToggle.disabled = false;
     submit.disabled = false;
+    for (const button of demoButtons) button.disabled = false;
     submit.textContent = 'Entrar';
   }
-});
+}
 
 document.querySelector('#logout').addEventListener('click', () => closeWorkspace());
 

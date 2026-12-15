@@ -1,8 +1,40 @@
 [HelpDesk](../README.md) / Demonstração
 
-# Da abertura à confirmação da solução
+# Experimentar o HelpDesk
 
-Uma impressora parou no financeiro. Ana registra o problema, Diego atende e Marina acompanha a fila. Para reproduzir o caso, conclua a [instalação](instalacao.md) e abra o [HelpDesk local](http://127.0.0.1:8000/).
+## Demo com Docker
+
+Com Python 3.10 ou mais recente e Docker Compose v2, abra o Docker e o terminal na pasta do projeto. Se já usa a central normal, execute o comando nessa mesma pasta. Cada modo tem seu próprio banco.
+
+```sh
+python scripts/demo.py
+```
+
+Se ainda não tem os arquivos, [baixe o ZIP](https://github.com/spacyxxx/HelpDesk/archive/refs/heads/main.zip) e extraia uma vez. Também pode usar `git clone https://github.com/spacyxxx/HelpDesk.git` e entrar na pasta `HelpDesk`.
+
+Na primeira execução o script prepara um banco PostgreSQL exclusivo, aplica as migrações e inicia a aplicação. Abra o endereço exibido no terminal. A porta inicial é [8001](http://127.0.0.1:8001/). Se estiver ocupada, o script escolhe outra livre. Clique em um perfil para entrar sem senha e use **Sair** para trocar de conta.
+
+| Perfil | O que testar primeiro |
+| --- | --- |
+| Administrador · Marina | Abra Relatórios e compare os últimos 7 e 30 dias. |
+| Técnico · Diego | Em Atribuídos a mim, abra a impressora do financeiro e confira a nota interna. |
+| Funcionário · Ana | Confira a resposta pública na impressora e experimente reabrir o chamado da planilha. |
+
+São 50 chamados distribuídos pelos últimos 30 dias, oito categorias, um administrador, cinco técnicos e quinze funcionários. Os prazos continuam correndo. Os gráficos refletem os registros do banco e mudam conforme você testa.
+
+### Parar e restaurar
+
+| Comando | Resultado |
+| --- | --- |
+| `python scripts/demo.py stop` | Para os serviços da demo e preserva os dados. |
+| `python scripts/demo.py` | Inicia ou retoma a demo. |
+| `python scripts/demo.py reset` | Após a confirmação com `RESET`, apaga o volume da demo e recria os exemplos. |
+
+Guarde o arquivo local `.helpdesk-demo.env` na pasta do projeto. Ele identifica o ambiente e contém as credenciais internas. O script usa `compose.demo.yaml` e pode rodar ao lado da instalação normal. Qualquer pessoa com acesso à página de demonstração pode entrar como administrador. Use apenas dados fictícios e mantenha a demo em localhost.
+
+## Roteiro manual
+
+Para acompanhar um caso desde o início na sua própria central, execute `python scripts/start.py` e siga o [guia de instalação](instalacao.md). Na demo, pule a etapa 1, entre como Funcionário e use um título diferente na etapa 2.
 
 As capturas mostram a aplicação com dados fictícios em um banco isolado. Use o código que aparecer na sua tela. Para trocar de perfil, abra o menu da conta e clique em **Sair**.
 

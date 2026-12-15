@@ -7,8 +7,8 @@
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css?v=nav2">
-  <script src="/static/helpdesk.js?v=nav2" type="module"></script>
+  <link rel="stylesheet" href="/static/helpdesk.css?v=demo1">
+  <script src="/static/helpdesk.js?v=demo1" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
@@ -17,6 +17,13 @@
         <img class="login-illustration" src="/static/support-headset.svg" width="76" height="64" alt="">
         <span>HelpDesk</span>
       </h1>
+      <section class="demo-access" aria-labelledby="demo-title">
+        <h2 id="demo-title">Experimentar demonstração</h2>
+        <p>Escolha um perfil para explorar os dados fictícios.</p>
+        <button type="button" data-role="admin"><i class="bi bi-shield-check"></i>Administrador<i class="bi bi-chevron-right"></i></button>
+        <button type="button" data-role="technician"><i class="bi bi-headset"></i>Técnico<i class="bi bi-chevron-right"></i></button>
+        <button type="button" data-role="employee"><i class="bi bi-person"></i>Funcionário<i class="bi bi-chevron-right"></i></button>
+      </section>
       <form id="login-form" method="post">
         <label for="email">E-mail</label>
         <div class="login-field">

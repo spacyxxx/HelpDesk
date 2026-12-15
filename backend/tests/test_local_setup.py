@@ -8,18 +8,28 @@ from dotenv import dotenv_values
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def run_setup(folder: Path) -> subprocess.CompletedProcess[str]:
+def run_setup(folder: Path, *args: str) -> subprocess.CompletedProcess[str]:
     script = folder / "scripts" / "prepare_local.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "scripts" / script.name, script)
     shutil.copyfile(ROOT / "compose.example.yaml", folder / "compose.example.yaml")
     return subprocess.run(
-        [sys.executable, "-X", "utf8", str(script)],
+        [sys.executable, "-X", "utf8", str(script), *args],
         cwd=folder,
         capture_output=True,
         text=True,
         encoding="utf-8",
     )
+
+
+def test_demo_requires_fresh_configuration(tmp_path: Path) -> None:
+    assert run_setup(tmp_path, "--demo").returncode == 0
+    env = tmp_path / ".env"
+    assert dotenv_values(env)["POSTGRES_DB"] == "helpdesk_demo"
+    assert dotenv_values(env)["BACKEND_PORT"] == "8001"
+    before = env.read_bytes()
+    assert run_setup(tmp_path, "--demo").returncode != 0
+    assert env.read_bytes() == before
 
 
 def test_new_installations_have_independent_settings(tmp_path: Path) -> None:
@@ -28,6 +38,7 @@ def test_new_installations_have_independent_settings(tmp_path: Path) -> None:
         result = run_setup(folder)
         assert result.returncode == 0
         settings = dotenv_values(folder / ".env")
+        assert settings["POSTGRES_DB"] == "helpdesk"
         for key in ("POSTGRES_PASSWORD", "JWT_SECRET"):
             value = settings[key]
             assert value and len(value) >= 32

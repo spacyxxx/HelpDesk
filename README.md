@@ -2,7 +2,20 @@
 
 Central de suporte para equipes de TI. O funcionário abre um chamado, o técnico registra o atendimento e o solicitante confirma a solução ou reabre o caso. A equipe acompanha os prazos de primeira resposta e resolução por meio do painel e de alertas internos.
 
-[Instalação](docs/instalacao.md) · [Demonstração](docs/demonstracao.md) · [API](docs/api.md) · [Arquitetura](docs/arquitetura.md)
+## Comece aqui
+
+Com Python 3.10 ou mais recente e Docker Compose v2, abra o Docker e [baixe o projeto em ZIP](https://github.com/spacyxxx/HelpDesk/archive/refs/heads/main.zip). Extraia o arquivo e abra o terminal na pasta que contém este README. Se você já clonou o projeto, use a mesma pasta.
+
+| Quero… | Comando | Como entrar |
+| --- | --- | --- |
+| [Experimentar a demo](docs/demonstracao.md#demo-com-docker) | `python scripts/demo.py` | Escolha um dos três perfis sem senha. Explore 50 chamados fictícios e os relatórios dos últimos 30 dias. |
+| [Criar minha central](docs/instalacao.md#docker-compose) | `python scripts/start.py` | Cadastre o primeiro administrador no terminal e entre com seu e-mail e senha. Você começa sem chamados. |
+
+**Abra o endereço exibido no terminal.** Na primeira execução, o Docker pode levar alguns minutos para baixar as imagens. No macOS e Linux, use `python3` se necessário.
+
+Os dois modos usam bancos separados e podem funcionar ao mesmo tempo. Para parar, execute `python scripts/demo.py stop` ou `python scripts/start.py stop`. Para retomar, repita o comando de início. Os dados ficam salvos.
+
+[Instalação e primeiro acesso](docs/instalacao.md) · [Roteiro de atendimento](docs/demonstracao.md#roteiro-manual) · [API](docs/api.md) · [Arquitetura](docs/arquitetura.md)
 
 ![Visão geral do administrador com indicadores de SLA e chamados recentes por prioridade, status e responsável](docs/imagens/painel.png)
 
@@ -13,14 +26,6 @@ Central de suporte para equipes de TI. O funcionário abre um chamado, o técnic
 | Funcionário | Abre e acompanha os próprios chamados, conversa com o suporte e confirma ou reabre uma solução. |
 | Técnico | Assume chamados da fila, registra diagnósticos e notas internas e resolve os casos sob sua responsabilidade. |
 | Administrador | Gerencia contas e categorias, define prioridades, redistribui chamados e consulta relatórios. |
-
-## Como experimentar
-
-O HelpDesk roda no seu computador com todas as funcionalidades. Uma instalação nova começa com o banco vazio. Crie o administrador e use essa conta para cadastrar um técnico e um funcionário. Alterne entre os três perfis para experimentar cada etapa do atendimento.
-
-1. Siga o [guia com Docker Compose](docs/instalacao.md#docker-compose) para criar a configuração local, preparar o banco e cadastrar o administrador. Se preferir, use [Python e PostgreSQL](docs/instalacao.md#python-e-postgresql).
-2. Entre no [HelpDesk local](http://127.0.0.1:8000/) e acompanhe um chamado de impressora pelos três perfis. [Roteiro com capturas de tela](docs/demonstracao.md)
-3. Para testar as mesmas ações por HTTP, abra o [Swagger local](http://127.0.0.1:8000/docs) e siga os [exemplos da API](docs/api.md).
 
 ## Tecnologias
 

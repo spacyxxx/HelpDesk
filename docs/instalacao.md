@@ -2,65 +2,46 @@
 
 # Rodar o HelpDesk localmente
 
-Escolha **Docker Compose** para instalar a aplicação e o banco juntos ou [Python e PostgreSQL](#python-e-postgresql) para executar o backend diretamente no Windows. Cada instalação usa seu próprio banco e suas próprias contas.
+Quer testar com contas e chamados prontos? Use o [modo de demonstração](demonstracao.md#demo-com-docker) na mesma pasta. O guia abaixo prepara uma instalação vazia.
 
 ## Docker Compose
 
-### 1. Baixe o projeto
+### 1. Baixe o projeto uma vez
 
-Instale o Git e abra o Docker Desktop com contêineres Linux ou use o Docker Engine com Compose v2. Execute no PowerShell ou Bash.
+Use Python 3.10 ou mais recente e Docker Compose v2. No Windows, abra o Docker Desktop com contêineres Linux. Os scripts usam a biblioteca padrão do Python. O Docker instala o PostgreSQL e as dependências da aplicação.
+
+[Baixe o ZIP](https://github.com/spacyxxx/HelpDesk/archive/refs/heads/main.zip), extraia e abra o terminal na pasta que contém `README.md`. Se preferir Git, execute os comandos abaixo.
 
 ```sh
 git clone https://github.com/spacyxxx/HelpDesk.git
 cd HelpDesk
 ```
 
-Se baixou o ZIP pelo GitHub, extraia o arquivo e abra o terminal na pasta que contém o README.
+Se já usa a demo, continue na mesma pasta. No Linux e macOS, substitua `python` por `python3` quando necessário.
 
-### 2. Prepare a configuração local
-
-Na raiz do projeto, execute o comando correspondente ao seu terminal. O Python roda em um contêiner temporário.
-
-**PowerShell no Windows**
+### 2. Inicie sua central
 
 ```sh
-docker run --rm -v "${PWD}:/project" -w /project python:3.15.2-slim python scripts/prepare_local.py
+python scripts/start.py
 ```
 
-**Bash no Linux ou macOS**
+O script prepara o banco, aplica as migrações e inicia a aplicação. Na primeira vez, informe seu nome, e-mail e uma senha de 6 a 30 caracteres. Digite a senha novamente para confirmar. A senha fica oculta durante a digitação.
 
-```sh
-docker run --rm --user "$(id -u):$(id -g)" -v "${PWD}:/project" -w /project python:3.15.2-slim python scripts/prepare_local.py
-```
+Ao terminar, abra o endereço exibido no terminal. A primeira opção é [http://127.0.0.1:8000](http://127.0.0.1:8000/). Se essa porta estiver ocupada em uma instalação nova, o script escolhe outra livre e salva a escolha.
 
-Se já tem Python instalado, pode executar `python scripts/prepare_local.py` diretamente.
+Se interromper o cadastro, execute o mesmo comando para continuar. Quando já existe um administrador, o script mantém as contas e pula o cadastro.
 
-O script copia [o modelo](../compose.example.yaml) para `compose.yaml` e cria um `.env` com uma senha de banco e uma chave JWT aleatórias. Ele preserva arquivos existentes. Guarde os dois arquivos localmente, fora do Git. O modelo publica a API apenas em `127.0.0.1` e mantém o banco na rede interna do Docker.
+### 3. Pare e retome quando quiser
 
-Cada configuração nova recebe um `COMPOSE_PROJECT_NAME` próprio. O Docker usa esse nome para separar os volumes dos bancos. Para testar uma segunda instalação, use uma pasta nova, gere os arquivos de novo e defina outra porta no novo `.env`, por exemplo `BACKEND_PORT=8001`. Evite substituir o nome do projeto pelo terminal ou copiar o `.env` de outra instalação.
+| Ação | Comando |
+| --- | --- |
+| Parar a central e manter os dados | `python scripts/start.py stop` |
+| Iniciar novamente | `python scripts/start.py` |
+| Conferir os serviços | `docker compose ps` |
 
-### 3. Inicie o banco e a aplicação
+Guarde `.env` e `compose.yaml` na pasta do projeto. O primeiro contém a configuração privada e o segundo define os serviços locais. O volume do PostgreSQL guarda os dados. Evite copiar esses arquivos para outra instalação ou alterar o nome do projeto. A demo tem sua própria configuração.
 
-Execute uma linha de cada vez. Se algum comando falhar, corrija o erro antes de prosseguir. O Alembic prepara as tabelas antes que a API comece a consultar os prazos.
-
-```sh
-docker compose config --quiet
-docker compose build backend
-docker compose up -d --wait db
-docker compose run --rm --no-deps backend python -m alembic -c alembic.ini upgrade head
-docker compose up -d --wait backend
-docker compose ps
-```
-
-### 4. Crie o administrador
-
-Com os dois serviços saudáveis, substitua o e-mail pelo seu. Digite e confirme uma senha de 6 a 30 caracteres. A senha fica oculta enquanto você digita.
-
-```sh
-docker compose exec backend python -m app.manage_users create --name "Administrador" --email admin@example.com --role admin
-```
-
-Siga para o [primeiro acesso](#primeiro-acesso). Para parar, execute `docker compose stop`. Para voltar a usar a mesma versão, execute `docker compose up -d --wait`. O volume `postgres_data` mantém os dados. Preserve o `.env`, pois gerar outra senha não altera a senha de um banco já inicializado.
+[Ir para o primeiro acesso](#primeiro-acesso) · [Instalar sem Docker](#python-e-postgresql)
 
 ## Python e PostgreSQL
 
@@ -118,9 +99,10 @@ Mantenha esse terminal aberto e vá para [Primeiro acesso](#primeiro-acesso). Us
 
 ## Primeiro acesso
 
-1. Confira se a API responde com `{"status":"ok"}` em [GET /health](http://127.0.0.1:8000/health).
-2. Entre com o administrador no [HelpDesk](http://127.0.0.1:8000/). O login confirma que a API consulta o banco e emite o token.
-3. Crie as contas de atendimento e abra seu primeiro chamado pelo [roteiro de demonstração](demonstracao.md).
+1. Abra o endereço indicado pelo terminal e entre com a conta de administrador.
+2. Em **Categorias → Nova categoria**, cadastre uma área de atendimento, como Equipamentos.
+3. Em **Usuários → Novo usuário**, cadastre um técnico e um funcionário com e-mails diferentes.
+4. Saia e entre como funcionário para abrir o primeiro chamado. Entre como técnico para assumi-lo na fila. [Ver o atendimento completo](demonstracao.md#2-ana-pede-suporte)
 
 O sistema usa as mesmas permissões em todas as instalações. Não há senha padrão. Use dados fictícios ao demonstrar o projeto e compartilhe apenas os arquivos do repositório. Mantenha volumes, backups, tokens e capturas com dados reais fora do Git.
 
@@ -150,7 +132,7 @@ Com o ambiente virtual da etapa 3 e o banco acessível pelo host, execute na rai
 
 | Sintoma | O que conferir |
 | --- | --- |
-| Porta ocupada | No Compose, acrescente `BACKEND_PORT=8001` ao `.env` e recrie o backend com `docker compose up -d --wait backend`. Com Uvicorn, acrescente `--port 8001`. Atualize a URL no navegador. |
+| Porta ocupada | No Compose, ajuste `BACKEND_PORT` no `.env` para uma porta livre e rode `python scripts/start.py` novamente. Com Uvicorn, acrescente `--port 8001`. Atualize a URL no navegador. |
 | Falha ao conectar ao banco | Confira host, porta, usuário e senha. No Compose, use `docker compose ps` para verificar o serviço `db`. |
 | Login retorna 503 | Confira o tamanho de `JWT_SECRET` e reinicie o servidor. No Compose, execute `docker compose up -d --force-recreate --wait backend`. |
-| Tabela ausente | Aplique `upgrade head` no mesmo banco que a API usa e confira `current --check-heads`. |
+| Tabela ausente | Com Docker, execute `python scripts/start.py` para aplicar as migrações. Sem Docker, repita a etapa 3 do guia manual. |

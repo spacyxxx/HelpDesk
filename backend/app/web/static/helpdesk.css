@@ -102,6 +102,29 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.75rem); }
   font: 450 16px/1.5 Manrope, sans-serif;
 }
 .login-credentials { width: min(100%, 380px); min-width: 0; }
+.demo-access, [data-demo] #login-form > :not(#login-error) { display: none; }
+[data-demo] .demo-access { display: grid; gap: 12px; }
+.demo-access h2 { color: inherit; text-align: center; font-size: 21px; margin: 0; }
+.demo-access p { color: #bdcde5; text-align: center; margin: 0 0 10px; font-size: 14px; }
+.demo-access button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #122b4d;
+  border: 1px solid #345073;
+  border-radius: 10px;
+  color: inherit;
+  min-height: 60px;
+  padding: 12px 18px;
+  font-weight: 600;
+}
+.demo-access button:hover, .demo-access button:focus-visible {
+  background: #193b69;
+  border-color: #80b3ff;
+}
+.demo-access i { color: #a9caff; font-size: 21px; }
+.demo-access i:last-child { margin-left: auto; font-size: 15px; }
+[data-demo] #login-error { padding-top: 16px; text-align: center; }
 #login-title {
   display: flex;
   align-items: center;
