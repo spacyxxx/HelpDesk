@@ -15,7 +15,7 @@ Com Python 3.10 ou mais recente e Docker Compose v2, abra o Docker e [baixe o pr
 
 Os dois modos usam bancos separados e podem funcionar ao mesmo tempo. Para parar, execute `python scripts/demo.py stop` ou `python scripts/start.py stop`. Para retomar, repita o comando de início. Os dados ficam salvos.
 
-[Instalação e primeiro acesso](docs/instalacao.md) · [Roteiro de atendimento](docs/demonstracao.md#roteiro-manual) · [API](docs/api.md) · [Arquitetura](docs/arquitetura.md) ? [Roadmap](docs/ROADMAP.md)
+[Instalação e primeiro acesso](docs/instalacao.md) · [Roteiro de atendimento](docs/demonstracao.md#roteiro-manual) · [API](docs/api.md) · [Arquitetura](docs/arquitetura.md) · [Roadmap](docs/ROADMAP.md)
 
 ![Visão geral do administrador com indicadores de SLA e chamados recentes por prioridade, status e responsável](docs/imagens/painel.png)
 
