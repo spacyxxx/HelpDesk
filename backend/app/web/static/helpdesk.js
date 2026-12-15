@@ -3,7 +3,7 @@ import { createTicketPages } from './ticket-pages.js?v=sla-badges';
 import { createAdminPages, initials, roleLabels } from './admin.js';
 import { createOperationDialog } from './operation-dialog.js';
 import { createDashboard } from './dashboard.js?v=reports';
-import { createNotifications } from './notifications.js';
+import { createNotifications } from './notifications.js?v=hud1';
 
 const login = document.querySelector('#login');
 const form = document.querySelector('#login-form');

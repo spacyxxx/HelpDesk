@@ -7,38 +7,34 @@
   <link rel="icon" href="/static/helpdesk.svg">
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/helpdesk.css?v=reports">
-  <script src="/static/helpdesk.js?v=reports" type="module"></script>
+  <link rel="stylesheet" href="/static/helpdesk.css?v=hud1">
+  <script src="/static/helpdesk.js?v=hud1" type="module"></script>
 </head>
 <body>
   <main id="login" class="login-view">
     <section class="login-credentials" aria-labelledby="login-title">
-      <img class="login-illustration" src="/static/support-headset.svg" width="412" height="346" alt="">
       <h1 id="login-title" tabindex="-1">
-        <svg viewBox="0 0 108 84" fill="currentColor" aria-hidden="true">
-          <path transform="rotate(-15 54 42)" fill-rule="evenodd"
-                d="M11 12H97Q102 12 102 17V33A9 9 0 0 0 102 51V67Q102 72 97 72H11Q6 72 6 67V51A9 9 0 0 0 6 33V17Q6 12 11 12ZM32 41L38 35L49 46L72 25L78 32L49 59Z"/>
-        </svg>
+        <img class="login-illustration" src="/static/support-headset.svg" width="76" height="64" alt="">
         <span>HelpDesk</span>
       </h1>
       <form id="login-form" method="post">
+        <label for="email">E-mail</label>
         <div class="login-field">
-          <label class="visually-hidden" for="email">E-mail</label>
           <svg class="login-symbol" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="2" y="4" width="20" height="16" rx="2"/>
             <path d="m3 6 9 7 9-7"/>
           </svg>
           <input id="email" name="email" type="email" autocomplete="username" maxlength="254"
-                 placeholder="E-mail" autocapitalize="none" spellcheck="false" required>
+                 autocapitalize="none" spellcheck="false" required>
         </div>
+        <label for="password">Senha</label>
         <div class="login-field">
-          <label class="visually-hidden" for="password">Senha</label>
           <svg class="login-symbol" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3.5" y="10.5" width="17" height="11.5" rx="1.6"/>
             <path d="M7 10V7a5 5 0 0 1 10 0v3"/>
           </svg>
           <input id="password" name="password" type="password" autocomplete="current-password"
-                 placeholder="Senha" maxlength="128" required>
+                 maxlength="128" required>
           <button id="password-toggle" type="button" aria-controls="password" aria-label="Mostrar senha">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M1 12Q5 5 12 5Q19 5 23 12Q19 19 12 19Q5 19 1 12Z"/>
@@ -77,12 +73,12 @@
       <header class="topbar">
         <button id="sidebar-toggle" class="mobile-toggle" type="button"
                 aria-label="Abrir menu" aria-controls="workspace-sidebar" aria-expanded="false">
-          <span aria-hidden="true">☰</span>
+          <span aria-hidden="true" class="bi bi-list"></span>
         </button>
         <form id="global-search" class="global-search" role="search" aria-label="Busca global">
           <label class="visually-hidden" for="global-query">Buscar por título ou código</label>
-          <input class="form-control" id="global-query" type="search" maxlength="100" placeholder="Buscar chamados">
-          <button type="submit" aria-label="Buscar chamados">⌕</button>
+          <input class="form-control" id="global-query" type="search" maxlength="100" placeholder="Buscar">
+          <button type="submit" aria-label="Buscar chamados"><i class="bi bi-search" aria-hidden="true"></i></button>
         </form>
         <button id="notification-bell" type="button" aria-label="Notificações">
           <i class="bi bi-bell" aria-hidden="true"></i>
@@ -110,24 +106,12 @@
           <p id="notification-error" role="alert" hidden></p>
           <button id="notification-retry" class="btn btn-secondary" type="button" hidden>Tentar novamente</button>
           <section class="pane" hidden>
-            <h2 class="pane-heading">Histórico de avisos</h2>
-            <div id="notifications-empty" hidden>
-              <span class="tile-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-              <strong>Nenhum aviso</strong>
-              <p>Os avisos destinados à sua conta serão exibidos aqui.</p>
+            <div class="inbox-tabs" role="group" aria-label="Filtrar notificações">
+              <button type="button" aria-pressed="true">Não lidas <span id="unread-total">0</span></button>
+              <button type="button" aria-pressed="false">Lidas</button>
             </div>
-            <ul class="notice-list"></ul>
-            <template id="notice-template">
-              <li>
-                <span class="tile-icon"><i class="bi" aria-hidden="true"></i></span>
-                <div>
-                  <strong></strong>
-                  <p><button type="button" class="notice-ticket"></button></p>
-                  <small class="notice-meta"><time></time><span class="notice-status"></span></small>
-                </div>
-                <button type="button" class="btn btn-secondary">Marcar como lida</button>
-              </li>
-            </template>
+            <p id="notifications-empty" hidden></p>
+            <div class="notice-list"></div>
           </section>
         </section>
         <section id="overview-view" hidden>
@@ -313,6 +297,7 @@
                 <div class="field">
                   <label for="opening-description">Descrição</label>
                   <textarea class="form-control" id="opening-description" name="description"
+                            placeholder="O que aconteceu? Quando começou? Se apareceu uma mensagem, inclua o texto."
                             rows="4" maxlength="10000" required></textarea>
                 </div>
                 <div class="field">
