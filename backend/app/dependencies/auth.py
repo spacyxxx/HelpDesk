@@ -13,7 +13,6 @@ from .database import get_db
 
 bearer = HTTPBearer(auto_error=False)
 
-
 def get_token_secret(settings: Annotated[Settings, Depends(get_settings)]) -> str:
     secret = settings.jwt_secret.get_secret_value()
     if len(secret.encode("utf-8")) < 32:
