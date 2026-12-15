@@ -10,6 +10,23 @@ __pycache__/
 .env
 .env.*
 /compose.yaml
+/compose.override.y*ml
+/.agents/
+
+# Dados locais, exportações e chaves privadas
+/backups/
+/pgdata/
+*.dump
+*.backup
+*.sql.gz
+*.sql
+*.sqlite*
+*.db
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Testes
 .pytest_cache/
