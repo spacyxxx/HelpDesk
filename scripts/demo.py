@@ -1,4 +1,4 @@
-﻿"""Start, stop or reset the isolated local HelpDesk demonstration."""
+"""Start, stop or reset the isolated local HelpDesk demonstration."""
 
 import argparse
 import os
@@ -52,7 +52,7 @@ def main() -> None:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("COMPOSE_", "DEMO_"))}
         subprocess.run(
             ["docker", "compose", "-p", config["DEMO_PROJECT"], "--env-file", CONFIG,
-             "-f", "compose.demo.yaml", *args],
+             "-f", "docker-compose.demo.yml", *args],
             cwd=ROOT, env=env, check=True,
         )
 

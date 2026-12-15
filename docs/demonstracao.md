@@ -30,7 +30,7 @@ São 50 chamados distribuídos pelos últimos 30 dias, oito categorias, um admin
 | `python scripts/demo.py` | Inicia ou retoma a demo. |
 | `python scripts/demo.py reset` | Após a confirmação com `RESET`, apaga o volume da demo e recria os exemplos. |
 
-Guarde o arquivo local `.helpdesk-demo.env` na pasta do projeto. Ele identifica o ambiente e contém as credenciais internas. O script usa `compose.demo.yaml` e pode rodar ao lado da instalação normal. Qualquer pessoa com acesso à página de demonstração pode entrar como administrador. Use apenas dados fictícios e mantenha a demo em localhost.
+Guarde o arquivo local `.helpdesk-demo.env` na pasta do projeto. Ele identifica o ambiente e contém as credenciais internas. O script usa `docker-compose.demo.yml` e pode rodar ao lado da instalação normal. Qualquer pessoa com acesso à página de demonstração pode entrar como administrador. Use apenas dados fictícios e mantenha a demo em localhost.
 
 ## Roteiro manual
 

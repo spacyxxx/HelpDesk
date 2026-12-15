@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def prepare(root: Path, *, demo: bool = False) -> None:
-    template = (root / "compose.example.yaml").read_bytes()
+    template = (root / "docker-compose.example.yml").read_bytes()
     compose = root / "compose.yaml"
     env = root / ".env"
     if demo and (env.exists() or compose.exists()):

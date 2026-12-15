@@ -12,7 +12,7 @@ def run_setup(folder: Path, *args: str) -> subprocess.CompletedProcess[str]:
     script = folder / "scripts" / "prepare_local.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "scripts" / script.name, script)
-    shutil.copyfile(ROOT / "compose.example.yaml", folder / "compose.example.yaml")
+    shutil.copyfile(ROOT / "docker-compose.example.yml", folder / "docker-compose.example.yml")
     return subprocess.run(
         [sys.executable, "-X", "utf8", str(script), *args],
         cwd=folder,
