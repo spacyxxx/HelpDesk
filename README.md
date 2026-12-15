@@ -15,7 +15,7 @@ Com Python 3.10 ou mais recente e Docker Compose v2, abra o Docker e [baixe o pr
 
 Os dois modos usam bancos separados e podem funcionar ao mesmo tempo. Para parar, execute `python scripts/demo.py stop` ou `python scripts/start.py stop`. Para retomar, repita o comando de início. Os dados ficam salvos.
 
-[Instalação e primeiro acesso](docs/instalacao.md) · [Roteiro de atendimento](docs/demonstracao.md#roteiro-manual) · [API](docs/api.md) · [Arquitetura](docs/arquitetura.md)
+[Instalação e primeiro acesso](docs/instalacao.md) · [Roteiro de atendimento](docs/demonstracao.md#roteiro-manual) · [API](docs/api.md) · [Arquitetura](docs/arquitetura.md) ? [Roadmap](docs/ROADMAP.md)
 
 ![Visão geral do administrador com indicadores de SLA e chamados recentes por prioridade, status e responsável](docs/imagens/painel.png)
 
@@ -34,4 +34,8 @@ Os dois modos usam bancos separados e podem funcionar ao mesmo tempo. Para parar
 - **Interface** em HTML, CSS e JavaScript com Bootstrap e Chart.js.
 - **Execução e testes** com Docker, Docker Compose, Pytest e HTTPX.
 
-O [guia de arquitetura](docs/arquitetura.md) acompanha uma requisição do navegador até o banco. A [especificação](SPECIFICATION.md) detalha as regras de acesso, o cálculo de prazos e os indicadores.
+O [guia de arquitetura](docs/arquitetura.md) acompanha uma requisição do navegador até o banco. A [especificação](docs/SPECIFICATION.md) detalha as regras de acesso, o cálculo de prazos e os indicadores.
+
+## Licen?a
+
+O c?digo do HelpDesk ? distribu?do sob a [licen?a MIT](LICENSE). As depend?ncias mant?m suas pr?prias licen?as.
