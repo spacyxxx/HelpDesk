@@ -8,6 +8,7 @@ from ..dependencies.database import get_db
 from ..models import User, UserRole
 from ..schemas.user import UserCreate, UserProfile, UserResponse
 from ..services.users import (
+    LastAdministratorError,
     UserEmailConflict,
     UserNotFound,
     create_user,
@@ -46,6 +47,6 @@ def edit_user(user_id: UserId, data: UserProfile, session: DatabaseSession) -> U
         session.commit()
     except UserNotFound as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from error
-    except UserEmailConflict as error:
+    except (UserEmailConflict, LastAdministratorError) as error:
         raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
     return result

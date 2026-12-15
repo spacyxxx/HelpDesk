@@ -1,3 +1,4 @@
+import asyncio
 from datetime import timedelta
 
 import pytest
@@ -78,6 +79,81 @@ async def test_ticket_activity(client, authorization, public_id, accounts):
     assert (await kinds(technician))[0] == "REOPENED"
 
 
+async def test_competing_resolutions_publish_only_the_saved_solution(
+    client, authorization, public_id,
+) -> None:
+    technician = authorization[UserRole.TECHNICIAN]
+    employee = authorization[UserRole.EMPLOYEE]
+    path = f"/tickets/{public_id}"
+    assert (await client.post(f"{path}/claim", headers=technician)).status_code == 200
+
+    async def resolve(solution: str):
+        return await client.patch(
+            f"{path}/status", headers=technician,
+            json={"status": "RESOLVED", "solution": solution},
+        )
+
+    solutions = ["Fila reiniciada", "Driver atualizado"]
+    results = await asyncio.gather(*(resolve(solution) for solution in solutions))
+    codes = [response.status_code for response in results]
+    assert sorted(codes) == [200, 409]
+    winner = codes.index(200)
+    saved = results[winner].json()
+    assert saved["solution"] == solutions[winner]
+    assert saved["resolved_at"] is not None
+
+    detail = await client.get(path, headers=employee)
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "RESOLVED"
+    assert detail.json()["solution"] == saved["solution"]
+    assert detail.json()["resolved_at"] == saved["resolved_at"]
+    history = await client.get(f"{path}/history", headers=employee)
+    assert history.status_code == 200
+    resolution, = [row for row in history.json() if row["event_type"] == "RESOLVED"]
+    assert resolution["new_values"]["solution"] == saved["solution"]
+    assert resolution["new_values"]["resolved_at"] == saved["resolved_at"]
+    for recipient in (employee, authorization[UserRole.ADMIN]):
+        items = await notices(client, recipient, public_id)
+        assert [item["kind"] for item in items].count("RESOLVED") == 1
+
+
+def _interrupt_after_delivery(
+    session: Session, ticket: Ticket, activity: TicketEvent | TicketComment,
+) -> None:
+    record_and_notify(session, ticket, activity)
+    raise RuntimeError("Falha após gravar os avisos")
+
+
+async def test_failed_resolution_rolls_back_before_retry(
+    client, authorization, public_id, monkeypatch,
+) -> None:
+    technician = authorization[UserRole.TECHNICIAN]
+    employee = authorization[UserRole.EMPLOYEE]
+    path = f"/tickets/{public_id}"
+    assert (await client.post(f"{path}/claim", headers=technician)).status_code == 200
+    before = await client.get(path, headers=employee)
+    history = await client.get(f"{path}/history", headers=employee)
+    assert before.status_code == history.status_code == 200
+    inbox = await notices(client, employee, public_id)
+
+    payload = {"status": "RESOLVED", "solution": "Impressora configurada"}
+    with monkeypatch.context() as patch:
+        patch.setattr(tickets, "record_and_notify", _interrupt_after_delivery)
+        with pytest.raises(RuntimeError, match="Falha após gravar os avisos"):
+            await client.patch(f"{path}/status", headers=technician, json=payload)
+
+    assert (await client.get(path, headers=employee)).json() == before.json()
+    assert (await client.get(f"{path}/history", headers=employee)).json() == history.json()
+    assert await notices(client, employee, public_id) == inbox
+
+    retry = await client.patch(f"{path}/status", headers=technician, json=payload)
+    assert retry.status_code == 200
+    assert retry.json()["solution"] == payload["solution"]
+    latest, *previous = await notices(client, employee, public_id)
+    assert latest["kind"] == "RESOLVED"
+    assert previous == inbox
+
+
 async def test_private_inbox_and_read_state(client, authorization, public_id):
     admin = authorization[UserRole.ADMIN]
     technician = authorization[UserRole.TECHNICIAN]
@@ -101,6 +177,42 @@ async def test_private_inbox_and_read_state(client, authorization, public_id):
     count = await client.get("/notifications/unread-count", headers=admin)
     assert count.json() == {"unread": 0}
     assert (await notices(client, technician, public_id))[0]["read_at"] is None
+
+
+async def test_retrying_read_ids_preserves_new_activity_and_unread_count(
+    client, authorization, public_id,
+) -> None:
+    admin = authorization[UserRole.ADMIN]
+    technician = authorization[UserRole.TECHNICIAN]
+    path = f"/tickets/{public_id}"
+    assert (await client.post(f"{path}/claim", headers=technician)).status_code == 200
+    original = await notices(client, admin, public_id)
+    assert len(original) == 3
+    count = await client.get("/notifications/unread-count", headers=admin)
+    assert count.status_code == 200
+    initial = count.json()["unread"]
+
+    # Simulate a repeated request for the original IDs after a partial read.
+    paths = [f"/notifications/{item['id']}/read" for item in original]
+    assert (await client.patch(paths[0], headers=admin)).status_code == 204
+    partial = await notices(client, admin, public_id)
+    assert partial[0]["read_at"] is not None
+    assert partial[1:] == original[1:]
+    comment = await client.post(
+        f"{path}/comments", headers=technician, json={"content": "Impressora em teste"}
+    )
+    assert comment.status_code == 201
+    assert (await client.get(path, headers=admin)).status_code == 200
+    for read_path in paths:
+        assert (await client.patch(read_path, headers=admin)).status_code == 204
+
+    latest, *previous = await notices(client, admin, public_id)
+    assert latest["kind"] == "COMMENT" and latest["read_at"] is None
+    assert [item["id"] for item in previous] == [item["id"] for item in original]
+    assert previous[0] == partial[0]
+    assert all(item["read_at"] for item in previous)
+    count = await client.get("/notifications/unread-count", headers=admin)
+    assert count.json() == {"unread": initial - len(original) + 1}
 
 
 def _deliveries(session: Session, ticket_id: int) -> list[tuple]:
@@ -173,14 +285,10 @@ async def test_replay_preserves_recipients_and_read_state_after_reassignment(
 async def test_notification_and_comment_rollback_together(
     client, authorization, public_id, monkeypatch,
 ):
-    def interrupt(session, ticket, activity):
-        record_and_notify(session, ticket, activity)
-        raise RuntimeError("Falha antes do commit")
-
-    monkeypatch.setattr(tickets, "record_and_notify", interrupt)
+    monkeypatch.setattr(tickets, "record_and_notify", _interrupt_after_delivery)
     path = f"/tickets/{public_id}/comments"
     admin = authorization[UserRole.ADMIN]
-    with pytest.raises(RuntimeError, match="Falha antes do commit"):
+    with pytest.raises(RuntimeError, match="Falha após gravar os avisos"):
         await client.post(
             path, headers=authorization[UserRole.EMPLOYEE], json={"content": "Reverter"}
         )

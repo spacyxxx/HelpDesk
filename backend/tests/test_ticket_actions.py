@@ -204,6 +204,46 @@ async def test_two_technicians_cannot_claim_same_ticket(
         }
 
 
+@pytest.mark.parametrize("waiting_status", ["WAITING_USER", "WAITING_THIRD_PARTY"])
+async def test_reassignment_during_wait_preserves_sla_and_moves_access(
+    client, authorization, ticket_path, second_technician, jwt_secret, waiting_status
+) -> None:
+    first = authorization[UserRole.TECHNICIAN]
+    second = {"Authorization": f"Bearer {create_access_token(second_technician, jwt_secret)}"}
+    status = f"{ticket_path}/status"
+    claimed = await client.post(f"{ticket_path}/claim", headers=first)
+    assert claimed.status_code == 200
+    waiting = await client.patch(status, headers=first, json={"status": waiting_status})
+    assert waiting.status_code == 200
+
+    transferred = await client.patch(
+        f"{ticket_path}/assignment", headers=authorization[UserRole.ADMIN],
+        json={"technician_id": second_technician},
+    )
+    assert transferred.status_code == 200
+    assert transferred.json()["status"] == waiting_status
+    assert transferred.json()["assignee_id"] == second_technician
+
+    resume = {"status": "IN_PROGRESS"}
+    denied = await client.patch(status, headers=first, json=resume)
+    assert denied.status_code == 404
+    resumed = await client.patch(status, headers=second, json=resume)
+    assert resumed.status_code == 200
+    assert resumed.json()["status"] == "IN_PROGRESS"
+    for response in (transferred, resumed):
+        detail = response.json()
+        assert detail["first_response_at"] == claimed.json()["first_response_at"]
+        for milestone in ("first_response", "resolution"):
+            assert detail["sla"][milestone]["due_at"] == claimed.json()["sla"][milestone]["due_at"]
+
+    history = await client.get(f"{ticket_path}/history", headers=second)
+    assert history.status_code == 200
+    latest, reassigned = history.json()[:2]
+    assert latest["previous_values"] == {"status": waiting_status}
+    assert latest["new_values"] == resume
+    assert reassigned["event_type"] == "REASSIGNED"
+
+
 @pytest.mark.parametrize(
     ("reopen_role", "close_role"),
     [(UserRole.EMPLOYEE, UserRole.ADMIN), (UserRole.ADMIN, UserRole.EMPLOYEE)],

@@ -55,9 +55,8 @@ async def test_dashboard_uses_current_role_with_an_existing_token(
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     assert (await client.get("/dashboard/reports", headers=headers)).status_code == 200
 
-    changed = await client.put(
-        f"/users/{created.json()['id']}", headers=admin, json={**profile, "role": "employee"},
-    )
+    user_path = f"/users/{created.json()['id']}"
+    changed = await client.put(user_path, headers=admin, json={**profile, "role": "employee"})
     assert changed.status_code == 200
     assert (await client.get("/dashboard/reports", headers=headers)).status_code == 403
     overview = await client.get("/dashboard/overview", headers=headers)
@@ -69,6 +68,16 @@ async def test_dashboard_uses_current_role_with_an_existing_token(
         "recent_tickets": [],
         "recent_activity": [],
     }
+
+    # A second administrator must restore the role before this session can manage users.
+    assert (await client.put(user_path, headers=headers, json=profile)).status_code == 403
+    restored = await client.put(user_path, headers=admin, json=profile)
+    assert restored.status_code == 200
+    current = await client.get("/auth/me", headers=headers)
+    assert current.status_code == 200
+    assert current.json()["role"] == "admin"
+    assert (await client.get("/users", headers=headers)).status_code == 200
+    assert (await client.get("/dashboard/reports", headers=headers)).status_code == 200
 
 
 async def test_report_api_returns_real_filtered_metrics_and_empty_period(

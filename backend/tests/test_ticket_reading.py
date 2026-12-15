@@ -121,3 +121,46 @@ async def test_ticket_reads_reject_unauthorized_and_invalid_requests(client, aut
     assert (await client.get("/tickets", params={"limit": 101}, headers=headers)).status_code == 422
     assert (await client.get("/tickets", params={"q": "\x00"}, headers=headers)).status_code == 422
     assert (await client.get("/tickets/HD-2147483647", headers=headers)).status_code == 404
+
+
+async def test_role_change_revokes_private_ticket_data_in_existing_session(
+    client, authorization, password,
+) -> None:
+    admin = authorization[UserRole.ADMIN]
+    profile = {"name": "Solicitante", "email": "requester-role@example.com", "role": "employee"}
+    created = await client.post("/users", headers=admin, json={**profile, "password": password})
+    assert created.status_code == 201
+    account = f"/users/{created.json()['id']}"
+    login = await client.post(
+        "/auth/login", json={"email": profile["email"], "password": password}
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    category = await client.post("/categories", headers=admin, json={"name": "Troca de perfil"})
+    assert category.status_code == 201
+    opened = await client.post(
+        "/tickets", headers=headers,
+        json={"title": "Rede", "description": "Sem conexão", "category_id": category.json()["id"]},
+    )
+    assert opened.status_code == 201
+    path = f"/tickets/{opened.json()['public_id']}"
+    note = await client.post(f"{path}/notes", headers=admin, json={"content": "Nota restrita"})
+    assert note.status_code == 201
+
+    promoted = await client.put(account, headers=admin, json={**profile, "role": "admin"})
+    assert promoted.status_code == 200
+    staff = await client.get(path, headers=headers)
+    assert staff.status_code == 200 and "sla" in staff.json()
+    history = await client.get(f"{path}/history", headers=headers)
+    assert history.json()[0]["content"] == "Nota restrita"
+
+    restored = await client.put(account, headers=admin, json=profile)
+    assert restored.status_code == 200
+    detail = await client.get(path, headers=headers)
+    assert detail.status_code == 200
+    assert {"sla", "assignee_id", "diagnosis"}.isdisjoint(detail.json())
+    assert (await client.get(f"{path}/notes", headers=headers)).status_code == 403
+    history = await client.get(f"{path}/history", headers=headers)
+    assert [item["event_type"] for item in history.json()] == ["CREATED"]
+    overview = await client.get("/dashboard/overview", headers=headers)
+    assert [item["event_type"] for item in overview.json()["recent_activity"]] == ["CREATED"]

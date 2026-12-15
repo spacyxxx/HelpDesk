@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from sqlalchemy.orm import Session, defer
@@ -13,9 +13,10 @@ from .database import get_db
 
 bearer = HTTPBearer(auto_error=False)
 
+
 def get_token_secret(settings: Annotated[Settings, Depends(get_settings)]) -> str:
     secret = settings.jwt_secret.get_secret_value()
-    if len(secret.encode("utf-8")) < 32:
+    if len(secret.strip().encode("utf-8")) < 32:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Autenticação indisponível."
         )
@@ -23,6 +24,7 @@ def get_token_secret(settings: Annotated[Settings, Depends(get_settings)]) -> st
 
 
 def get_current_user(
+    response: Response,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     session: Annotated[Session, Depends(get_db)],
     secret: Annotated[str, Depends(get_token_secret)],
@@ -42,6 +44,7 @@ def get_current_user(
     user = session.get(User, user_id, options=[defer(User.password_hash)])
     if user is None:
         raise unauthorized
+    response.headers["Cache-Control"] = "no-store"
     return user
 
 

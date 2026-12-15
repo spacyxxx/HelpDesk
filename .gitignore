@@ -8,7 +8,7 @@ __pycache__/
 
 # Variáveis de ambiente (segredos)
 .env
-/.env.example
+.env.*
 /compose.yaml
 
 # Testes
