@@ -35,7 +35,3 @@ Os dois modos usam bancos separados e podem funcionar ao mesmo tempo. Para parar
 - **Execução e testes** com Docker, Docker Compose, Pytest e HTTPX.
 
 O [guia de arquitetura](docs/arquitetura.md) acompanha uma requisição do navegador até o banco. A [especificação](docs/SPECIFICATION.md) detalha as regras de acesso, o cálculo de prazos e os indicadores.
-
-## Licen?a
-
-O c?digo do HelpDesk ? distribu?do sob a [licen?a MIT](LICENSE). As depend?ncias mant?m suas pr?prias licen?as.
